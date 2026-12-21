@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>جدول الأسبوع</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1c2430;--mu:#6b7684;--bd:#dde1e7;--ac:#1f7a5a;--ac2:#e3f3ec}
+:root[data-theme="dark"]{--bg:#14181d;--card:#1d2329;--tx:#e8ecf0;--mu:#93a0ae;--bd:#2f3740;--ac:#4cc29b;--ac2:#1e3a30;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:12px;padding-bottom:40px}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:18px;margin:0}
+button{font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button.on{background:var(--ac2);border-color:var(--ac)}
+.wk{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.wk b{flex:1;text-align:center;min-width:150px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.card h2{font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:5px}
+.row span{width:62px;font-size:13px;color:var(--mu);flex:none}
+input.t,textarea{flex:1;min-width:0;font:inherit;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px}
+.x{padding:2px 8px;font-size:12px;color:var(--mu)}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{border:1px solid var(--bd);padding:4px;font-size:13px}
+th{background:var(--ac2)}
+td.n{font-weight:600;white-space:nowrap;padding:6px}
+td textarea{width:100%;min-height:44px;border:0;background:transparent;padding:4px;resize:vertical}
+.add{display:flex;gap:6px;margin-top:12px}
+.add input{flex:1;font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px}
+select{font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px}
+.tot{font-weight:600;color:var(--ac);margin-top:6px;font-size:14px}
+#st{font-size:12px;color:var(--mu);margin-top:8px;text-align:center}
+</style>
+</head>
+<body>
+<div class="bar"><h1>📋 شغل العملاء الأسبوعي</h1><div><button id="vd">يومي</button> <button id="vc">بطاقات</button> <button id="vt">جدول</button></div></div>
+<div class="wk"><button id="pv">◀ السابق</button><b id="lbl"></b><button id="nx">التالي ▶</button><button id="nw" class="p">+ أسبوع جديد</button></div>
+<div class="wk"><button id="ca" class="p">نسخ الكل</button><select id="dsel"></select></div><div id="out"></div>
+<div class="add"><input id="nm" placeholder="اسم عميل جديد"><button id="ad" class="p">إضافة</button></div>
+<div id="st"></div>
+<script>
+var tg=window.Telegram&&Telegram.WebApp;
+if(tg){try{tg.ready();tg.expand();document.documentElement.setAttribute("data-theme",tg.colorScheme==="dark"?"dark":"light")}catch(e){}}
+var cs=(tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast("6.9"))?tg.CloudStorage:null;
+function sget(keys,cb){
+ if(cs){cs.getItems(keys,function(e,v){cb(e?{}:(v||{}))})}
+ else{var o={};keys.forEach(function(k){try{var x=localStorage.getItem("wc_"+k);if(x!==null)o[k]=x}catch(e){}});cb(o)}}
+function sset(k,v){
+ if(cs){cs.setItem(k,v,function(){})}
+ else{try{localStorage.setItem("wc_"+k,v)}catch(e){}}}
+var D=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
+var DEF=["عمر معروف","محمد علي القبه","ازمل","ابو جادالله","العربي الطواهي","عوض فايد","ابو يوسف زجاج","الطويل","حسام الطواهي","محمد شتيا","ح ايمن","اسلام","اسامه استرجي","عبدة العطوي"];
+var S={clients:DEF.map(function(n,i){return {id:"c"+i,name:n}})},W={},view="d",day=(new Date().getDay()+1)%7,cur=wkStart(new Date()),req=0,tm=null,dirty=false;
+function fmt(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+function wkStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+1)%7));return x}
+function dd(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);return x.getDate()+"/"+(x.getMonth()+1)}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
+function val(cid,i){return (W[cid]&&W[cid][i])||""}
+function st(t){document.getElementById("st").textContent=t}
+function save(){dirty=true;st("جاري الحفظ...");clearTimeout(tm);tm=setTimeout(flush,500)}
+function flush(){
+ clearTimeout(tm);if(!dirty)return;dirty=false;
+ var k=fmt(cur),s=JSON.stringify(W),n=0;
+ for(var i=0;i<s.length;i+=3000){sset("w_"+k+"_"+n,s.substr(i,3000));n++}
+ if(!s.length){n=1;sset("w_"+k+"_0","{}")}
+ sset("n_"+k,String(n));st("تم الحفظ ✓")}
+function saveClients(){sset("clients",JSON.stringify(S.clients))}
+function loadWeek(){
+ var k=fmt(cur),my=++req;W={};draw();
+ sget(["n_"+k],function(o){
+  if(my!==req)return;
+  var n=parseInt(o["n_"+k])||0;if(!n){draw();return}
+  var ks=[];for(var i=0;i<n;i++)ks.push("w_"+k+"_"+i);
+  sget(ks,function(o2){
+   if(my!==req)return;
+   var s="";ks.forEach(function(x){s+=o2[x]||""});
+   try{W=JSON.parse(s)||{}}catch(e){W={}}
+   draw()})})}
+function shift(n){flush();cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+n);loadWeek()}
+function draw(){
+ document.getElementById("lbl").textContent="من "+dd(cur,0)+" إلى "+dd(cur,6)+" / "+cur.getFullYear();
+ document.getElementById("vc").className=view=="c"?"on":"";document.getElementById("vt").className=view=="t"?"on":"";document.getElementById("vd").className=view=="d"?"on":"";fillDays();document.getElementById("dsel").style.display=view=="d"?"":"none";document.getElementById("ca").textContent=view=="d"?"📋 نسخ كل العملاء (اليوم)":"📋 نسخ كل العملاء (الأسبوع)";
+ var h="";
+ if(view=="d"){h='<div class="cards">';S.clients.forEach(function(c){h+='<div class="card"><h2>'+esc(c.name)+'<button class="x" data-cp="'+c.id+'">نسخ</button></h2><textarea rows="6" style="width:100%" data-c="'+c.id+'" data-i="'+day+'" placeholder="اكتب كل بند في سطر، مثال: برواز 250">'+esc(val(c.id,day))+'</textarea><div class="tot" data-t="'+c.id+'">'+totTxt(val(c.id,day))+'</div></div>'});h+='</div>'}
+ else if(view=="c"){h='<div class="cards">';S.clients.forEach(function(c){
+  h+='<div class="card"><h2>'+esc(c.name)+'<span><button class="x" data-cp="'+c.id+'">نسخ</button> <button class="x" data-del="'+c.id+'">حذف</button></span></h2>';
+  D.forEach(function(d,i){h+='<div class="row"><span>'+d+'<br>'+dd(cur,i)+'</span><textarea rows="2" data-c="'+c.id+'" data-i="'+i+'">'+esc(val(c.id,i))+'</textarea></div>'});
+  h+='</div>'});h+='</div>'}
+ else{h='<div class="tw"><table><tr><th>العميل</th>';D.forEach(function(d,i){h+='<th>'+d+'<br>'+dd(cur,i)+'</th>'});h+='</tr>';
+  S.clients.forEach(function(c){h+='<tr><td class="n">'+esc(c.name)+' <button class="x" data-cp="'+c.id+'">نسخ</button></td>';for(var i=0;i<7;i++)h+='<td><textarea data-c="'+c.id+'" data-i="'+i+'">'+esc(val(c.id,i))+'</textarea></td>';h+='</tr>'});h+='</table></div>'}
+ document.getElementById("out").innerHTML=h}
+function totTxt(v){var n=0;String(v).split("\n").forEach(function(l){var m=l.match(/(\d+(?:\.\d+)?)\s*$/);if(m)n+=parseFloat(m[1])});return n?"الإجمالي: "+n:""}
+function fillDays(){var s=document.getElementById("dsel");if(!s.options.length){D.forEach(function(d,i){s.appendChild(new Option(d,i))})}for(var i=0;i<7;i++)s.options[i].textContent=D[i]+" "+dd(cur,i);s.value=day}
+function fdm(x){var m=x.getMonth()+1,d=x.getDate();return (d<10?"0":"")+d+"-"+(m<10?"0":"")+m+"-"+x.getFullYear()}
+function dline(d){return D[d]+" "+fdm(new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+d))}
+function clientText(id){var c=S.clients.filter(function(z){return z.id==id})[0];if(!c)return"";
+ if(view=="d")return c.name+"\n"+val(id,day);
+ var t=c.name+"\n";for(var i=0;i<7;i++){var v=val(id,i);if(v)t+=v+"\n"}return t.trim()}
+function allText(){
+ var t;
+ if(view=="d"){t="";S.clients.forEach(function(c){var v=val(c.id,day);if(v)t+="\n"+c.name+"\n"+v+"\n"});return t.trim()}
+ t="";
+ S.clients.forEach(function(c){var x="";for(var i=0;i<7;i++){var v=val(c.id,i);if(v)x+=v+"\n"}if(x)t+="\n"+c.name+"\n"+x});return t.trim()}
+function copyTxt(t,b){
+ function ok(){var o=b.textContent;b.textContent="تم النسخ ✓";setTimeout(function(){b.textContent=o},1200)}
+ function fb(){var a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();try{document.execCommand("copy");ok()}catch(e){}document.body.removeChild(a)}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb()}
+document.getElementById("dsel").onchange=function(){day=+this.value;draw()};
+document.getElementById("vd").onclick=function(){view="d";draw()};
+document.getElementById("ca").onclick=function(){copyTxt(allText(),this)};
+var out=document.getElementById("out");
+out.addEventListener("input",function(e){var t=e.target;if(!t.dataset.c)return;W[t.dataset.c]=W[t.dataset.c]||{};W[t.dataset.c][t.dataset.i]=t.value;var tt=out.querySelector('[data-t="'+t.dataset.c+'"]');if(tt)tt.textContent=totTxt(t.value);save()});
+out.addEventListener("click",function(e){var b=e.target,id=b.dataset.del;if(b.dataset.cp){copyTxt(clientText(b.dataset.cp),b);return}if(!id)return;
+ if(b.dataset.s){S.clients=S.clients.filter(function(c){return c.id!=id});saveClients();draw()}else{b.dataset.s=1;b.textContent="تأكيد؟"}});
+document.getElementById("vc").onclick=function(){view="c";draw()};
+document.getElementById("vt").onclick=function(){view="t";draw()};
+document.getElementById("pv").onclick=function(){shift(-7)};
+document.getElementById("nx").onclick=function(){shift(7)};
+document.getElementById("nw").onclick=function(){shift(7)};
+document.getElementById("ad").onclick=function(){var i=document.getElementById("nm"),v=i.value.trim();if(!v)return;S.clients.push({id:"c"+Date.now(),name:v});i.value="";saveClients();draw()};
+document.addEventListener("visibilitychange",function(){if(document.hidden)flush()});
+window.addEventListener("pagehide",flush);
+sget(["clients"],function(o){
+ try{var a=JSON.parse(o.clients);if(a&&a.length)S.clients=a}catch(e){}
+ loadWeek()});
+</script>
+</body>
+</html>
