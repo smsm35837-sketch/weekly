@@ -684,6 +684,14 @@ render=function(){
   document.getElementById('wk').textContent=(off===0?'هذا الأسبوع · ':'')+fmt(w[0])+' – '+fmt(w[6]);
   document.getElementById('cl').innerHTML=Array.from(new Set(entries.map(function(e){return e.client}))).map(function(c){return '<option value="'+esc(c)+'">'}).join('');
   var list=current(),r=groups(list),h='';
+  if(!q){
+    var allN=Array.from(new Set(clients.concat(entries.map(function(e){return e.client}))));
+    allN.forEach(function(nm){
+      if(r.g[nm])return;
+      var b0=olds[nm]||0;ledgerRows(nm).forEach(function(x){b0+=x.d-x.c});
+      if(b0>0){r.g[nm]=[];r.names.push(nm)}
+    });
+  }
   var from=q?'':iso(w[0]),to=q?'':iso(w[6]);
   var info=r.names.map(function(nm){
     var rows=r.g[nm],bal=olds[nm]||0,debit=0,cred=0,disc=0;
