@@ -300,7 +300,14 @@ document.getElementById('add').onclick=function(){
     if(rm&&!cur.some(function(i){return i.room===rm}))cur.push({n:'صورة الأوضة',p:0,room:rm});
   });
   pendPhotos={};
-  entries.push({id:Date.now(),client:c,date:sel,done:d,todo:t,amt:a,rem:r,items:cur.slice(),photos:ph});learnPrices(c,cur);save();cur=[];renderItems();drawBook();document.getElementById('micmsg').textContent='اتسجّل ✓ '+c+(sel>iso(new Date())?' (تاريخه في المستقبل: '+fmt(parse(sel))+')':'');
+  var po=!d&&!t&&!a&&!r&&cur.every(function(i){return i.n==='صورة الأوضة'});
+  var exE=po?entries.filter(function(y){return y.client===c&&y.date===sel}).pop():null;
+  if(exE){
+    exE.photos=exE.photos||{};
+    Object.keys(ph).forEach(function(k){if(exE.photos[k])idbDel(exE.photos[k]);exE.photos[k]=ph[k]});
+    cur.forEach(function(i){if(i.room&&!(exE.items||[]).some(function(y){return y.room===i.room}))(exE.items=exE.items||[]).push(i)});
+  }else entries.push({id:Date.now(),client:c,date:sel,done:d,todo:t,amt:a,rem:r,items:cur.slice(),photos:ph});
+  learnPrices(c,cur);save();cur=[];renderItems();drawBook();document.getElementById('micmsg').textContent='اتسجّل ✓ '+c+(sel>iso(new Date())?' (تاريخه في المستقبل: '+fmt(parse(sel))+')':'');
   ['done','todo','amt','rem','iroom'].forEach(function(i){document.getElementById(i).value=''});renderItems();render();
 };
 document.getElementById('q').oninput=render;
@@ -308,6 +315,44 @@ document.getElementById('days').onclick=function(e){var b=e.target.closest('[dat
 document.getElementById('prev').onclick=function(){off--;sel='';render()};
 document.getElementById('next').onclick=function(){off++;sel='';render()};
 document.getElementById('list').onclick=function(e){
+  var ei=e.target.closest('[data-ei]');
+  if(ei){var q1=ei.dataset.ei.split('|');editIt={e:q1[0],i:+q1[1]};delIt='';render();return}
+  var ec=e.target.closest('[data-ec]');
+  if(ec){editIt=null;render();return}
+  var es=e.target.closest('[data-es]');
+  if(es){
+    var q2=es.dataset.es.split('|'),row=es.parentNode,nm2=row.querySelector('[data-en]').value.trim(),pr2=num(row.querySelector('[data-ep]').value);
+    var en2=entries.filter(function(y){return String(y.id)===q2[0]})[0];
+    if(en2&&en2.items&&en2.items[+q2[1]]){
+      var it2=en2.items[+q2[1]];
+      if(nm2)it2.n=nm2;
+      it2.p=pr2;delete it2.src;delete it2.u;delete it2.q;delete it2.base;
+      en2.amt=sum2(en2.items);learnPrices(en2.client,[it2]);save();
+    }
+    editIt=null;render();return
+  }
+  var di=e.target.closest('[data-di]');
+  if(di){
+    if(delIt===di.dataset.di){
+      var q3=di.dataset.di.split('|'),en3=entries.filter(function(y){return String(y.id)===q3[0]})[0];
+      if(en3&&en3.items){
+        en3.items.splice(+q3[1],1);en3.amt=sum2(en3.items);
+        if(!en3.items.length&&!en3.done&&!en3.todo&&!en3.rem){
+          if(en3.photos)Object.keys(en3.photos).forEach(function(k){idbDel(en3.photos[k])});
+          entries=entries.filter(function(y){return y!==en3});
+        }
+        save();
+      }
+      delIt='';
+    }else delIt=di.dataset.di;
+    render();return
+  }
+  var os=e.target.closest('[data-os]');
+  if(os){
+    var on=os.dataset.os,ov2=num(os.parentNode.querySelector('input').value);
+    if(ov2)olds[on]=ov2;else delete olds[on];
+    saveO();render();return
+  }
   var cvb=e.target.closest('[data-cv]');
   if(cvb){clientView(cvb.dataset.cv);return}
   var phb2=e.target.closest('[data-ph]');
@@ -519,13 +564,20 @@ function photoHtml(e,r){
   var k=e.photos[r];
   return '<img data-im="'+k+'" data-view="'+k+'|'+e.id+'|'+esc(r)+'" style="height:90px;border-radius:8px;margin:4px 0;cursor:pointer;background:var(--line)">';
 }
+var editIt=null,delIt='';
+function itemLine(i,e,ix){
+  if(e&&editIt&&String(editIt.e)===String(e.id)&&editIt.i===ix){
+    return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><input data-en value="'+esc(i.n)+'" style="margin:0;flex:2"><input data-ep value="'+(i.p||'')+'" inputmode="decimal" style="margin:0;flex:1"><button type="button" class="mini" data-es="'+e.id+'|'+ix+'">✔</button><button type="button" class="mini" data-ec="1">✕</button></div>';
+  }
+  return '<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">• '+esc(i.n)+(i.p?' — <b>'+n(i.p)+'</b>':'')+'</span>'+(e?'<button type="button" class="mini" data-ei="'+e.id+'|'+ix+'">✏️</button><button type="button" class="mini" data-di="'+e.id+'|'+ix+'">'+(delIt===e.id+'|'+ix?'متأكد؟':'🗑')+'</button>':'')+'</div>';
+}
 function itemsHtml(items,e){
   if(!items||!items.length)return '';
   var order=[],g={};
-  items.forEach(function(i){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push(i)});
+  items.forEach(function(i,ix){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push({i:i,ix:ix})});
   return order.map(function(r){
-    var l=g[r];
-    return '<div style="margin-top:6px">'+(r?'<div class="rm">🚪 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+'<p class="mn">'+l.map(function(i){return '• '+esc(i.n)+(i.p?' — <b>'+n(i.p)+'</b>':'')}).join('<br>')+'</p>'+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(sum2(l))+'</b></div>':'')+'</div>';
+    var l=g[r],tot=l.reduce(function(s,o){return s+(+o.i.p||0)},0);
+    return '<div style="margin-top:6px">'+(r?'<div class="rm">🚪 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+l.map(function(o){return itemLine(o.i,e,o.ix)}).join('')+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(tot)+'</b></div>':'')+'</div>';
   }).join('');
 }
 function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem}}
@@ -679,7 +731,7 @@ function balBoxOld(x){
   var old=olds[x.nm]||0,other=x.debit-(x.a+sum(x.rows,'rem'));
   return '<div class="sum" style="margin:6px 0;line-height:1.9">'+(old?'حساب قديم: <b class="r">'+n(old)+'</b> · ':'')+'كل الشغل: <b style="color:var(--tx)">'+n(x.debit)+'</b>'+(x.cred?' · مدفوع: <b class="a">'+n(x.cred)+'</b>':'')+(x.disc?' · خصم: <b class="a">'+n(x.disc)+'</b>':'')+(other>0?'<br>منه في أسابيع تانية: <b style="color:var(--tx)">'+n(other)+'</b>':'')+'<br><b style="color:var(--tx);font-size:15px">المتبقي الكلي: '+n(Math.max(x.bal,0))+'</b></div>';
 }
-function payForm(nm,bal){return payFormOld(nm,bal)+'<button type="button" class="mini" data-cv="'+esc(nm)+'" style="margin-bottom:8px">👁 عرض للعميل (منفصل)</button>'}
+function payForm(nm,bal){return payFormOld(nm,bal)+'<div class="two" style="align-items:center;margin:4px 0 8px"><div style="flex:2"><input inputmode="decimal" value="'+(olds[nm]||'')+'" placeholder="الحساب القديم" style="margin:0"></div><button type="button" class="mini" data-os="'+esc(nm)+'">حفظ القديم</button></div>'+'<button type="button" class="mini" data-cv="'+esc(nm)+'" style="margin-bottom:8px">👁 عرض للعميل (منفصل)</button>'}
 function payFormOld(nm,bal){
   return '<div class="two" style="align-items:center;margin:8px 0;flex-wrap:wrap;gap:6px"><div style="flex:1 1 100%"><input inputmode="decimal" placeholder="مبلغ الدفع أو الخصم"></div><button type="button" class="mini" data-pay="'+esc(nm)+'">دفع</button><button type="button" class="mini" data-disc="'+esc(nm)+'">خصم</button>'+(bal>0?'<button type="button" class="mini" data-payall="'+esc(nm)+'">سدّد الكل</button><button type="button" class="mini" data-discall="'+esc(nm)+'">الباقي خصم</button>':'')+'</div>';
 }
