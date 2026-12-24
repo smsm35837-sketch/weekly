@@ -291,15 +291,19 @@ document.getElementById('add').onclick=function(){
   var phRoom=document.getElementById('iroom').value.trim()||(cur[0]&&cur[0].room)||'',ph={};
   if(pendPhoto){
     if(phRoom&&!cur.some(function(i){return i.room===phRoom}))cur.push({n:'صورة الأوضة',p:0,room:phRoom});
-    var pid='im'+Date.now();idbPut(pid,pendPhoto).catch(function(){});imgCache[pid]=pendPhoto;ph[phRoom]=pid;
+    var hh=imgHash(pendPhoto);
+    if(photoDup(c,sel,phRoom,hh)){document.getElementById('micmsg').textContent='الصورة دي متسجّلة قبل كده لنفس اليوم'}
+    else{var pid='im'+Date.now();setHash(pid,pendPhoto);idbPut(pid,pendPhoto).catch(function(){});imgCache[pid]=pendPhoto;ph[phRoom]=pid}
     pendPhoto=null;document.getElementById('phs').textContent='';document.getElementById('phv').style.display='none';
   }
   Object.keys(pendPhotos).forEach(function(rm){
     var pid2='im'+Date.now()+Math.floor(Math.random()*1000000);
-    idbPut(pid2,pendPhotos[rm]).catch(function(){});imgCache[pid2]=pendPhotos[rm];ph[rm]=pid2;
+    setHash(pid2,pendPhotos[rm]);idbPut(pid2,pendPhotos[rm]).catch(function(){});imgCache[pid2]=pendPhotos[rm];ph[rm]=pid2;
     if(rm&&!cur.some(function(i){return i.room===rm}))cur.push({n:'صورة الأوضة',p:0,room:rm});
   });
   pendPhotos={};
+  if(!Object.keys(ph).length)cur=cur.filter(function(i){return i.n!=='صورة الأوضة'});
+  if(!d&&!t&&!a&&!r&&!cur.length){render();return}
   var po=!d&&!t&&!a&&!r&&cur.every(function(i){return i.n==='صورة الأوضة'});
   var exE=po?entries.filter(function(y){return y.client===c&&y.date===sel}).pop():null;
   if(exE){
@@ -562,6 +566,9 @@ function parseBlock(lines,book){
 function photoHtml(e,r){
   if(!e||!e.photos||!e.photos[r])return '';
   var k=e.photos[r];
+  var hk=e.client+'|'+e.date+'|'+r+'|'+(photoHash[k]||k);
+  if(seenPh[hk])return '';
+  seenPh[hk]=1;
   return '<img data-im="'+k+'" data-view="'+k+'|'+e.id+'|'+esc(r)+'" style="height:90px;border-radius:8px;margin:4px 0;cursor:pointer;background:var(--line)">';
 }
 var editIt=null,delIt='';
@@ -860,11 +867,14 @@ document.getElementById('phf2').onchange=function(){
     var pid='im'+Date.now();
     en.photos=en.photos||{};
     if(en.photos[t.room])idbDel(en.photos[t.room]);
-    idbPut(pid,d).catch(function(){});imgCache[pid]=d;en.photos[t.room]=pid;save();render();
+    setHash(pid,d);idbPut(pid,d).catch(function(){});imgCache[pid]=d;en.photos[t.room]=pid;save();render();
   });
 };
 function cvPhoto(e,r){
   if(!e||!e.photos||!e.photos[r])return '';
+  var hk=e.client+'|'+e.date+'|'+r+'|'+(photoHash[e.photos[r]]||e.photos[r]);
+  if(seenPh[hk])return '';
+  seenPh[hk]=1;
   return '<img data-im="'+e.photos[r]+'" style="width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin:6px 0;background:var(--line)">';
 }
 function clientView(nm){
@@ -873,6 +883,7 @@ function clientView(nm){
   d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label></div><div id="cvb"></div></div>';
   document.body.appendChild(d);
   function draw(){
+    seenPh={};
     var rg=d.querySelector('#cvr').value,showP=d.querySelector('#cvp').checked,from='';
     if(rg==='w')from=iso(weekStart(0));else if(rg==='m'){var d0=new Date();d0.setDate(d0.getDate()-30);from=iso(d0)}
     var list=entries.filter(function(e){return e.client===nm&&(!from||e.date>=from)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
@@ -972,8 +983,25 @@ function applyZoom(){document.body.style.zoom=ZS[zi];document.getElementById('zo
 document.getElementById('zoomb').onclick=function(){zi=(zi+1)%ZS.length;try{localStorage.setItem('weekly-zoom',zi)}catch(e){}applyZoom()};
 applyZoom();
 drawBook();
+var photoHash={},seenPh={},phBusy=false;
+try{photoHash=JSON.parse(localStorage.getItem('weekly-phash-v1')||'{}')}catch(e){photoHash={}}
+if(!photoHash||typeof photoHash!=='object')photoHash={};
+function imgHash(d){var L=d.length,h=L,st=Math.max(1,Math.floor(L/400));for(var i=0;i<L;i+=st)h=(h*31+d.charCodeAt(i))|0;return h+':'+L}
+function saveHash(){try{localStorage.setItem('weekly-phash-v1',JSON.stringify(photoHash))}catch(e){}}
+function setHash(id,d){photoHash[id]=imgHash(d);saveHash()}
+function photoDup(c,date,room,hh){return entries.some(function(y){return y.client===c&&y.date===date&&y.photos&&y.photos[room]&&photoHash[y.photos[room]]===hh})}
+function backfillHashes(){
+  if(phBusy)return;
+  var miss=[];
+  entries.forEach(function(e){if(e.photos)Object.keys(e.photos).forEach(function(k){var id=e.photos[k];if(id&&!photoHash[id])miss.push(id)})});
+  if(!miss.length)return;
+  phBusy=true;
+  var chain=Promise.resolve(),got=0;
+  miss.forEach(function(id){chain=chain.then(function(){return idbGet(id).then(function(v){if(v){photoHash[id]=imgHash(v);got++}else{photoHash[id]='gone:'+id}}).catch(function(){photoHash[id]='gone:'+id})})});
+  chain.then(function(){phBusy=false;saveHash();if(got)render()});
+}
 var renderBase=render;
-render=function(){renderBase();loadThumbs()};
+render=function(){seenPh={};renderBase();loadThumbs();backfillHashes()};
 render();
 
 if('serviceWorker' in navigator){window.addEventListener('load',function(){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}})}
