@@ -762,7 +762,12 @@ function balBox(x){
       else if(r.date<=to){if(r.c){if(r.disc)ds+=r.c;else pd+=r.c}else if(r.rem)prior+=r.d;else nw+=r.d}
       else{fut+=r.d-r.c}
     });
-    return '<div class="sum" style="margin:6px 0;line-height:2">باقي قبل الأسبوع: <b class="r">'+n(prior)+'</b> · شغل جديد: <b style="color:var(--tx)">'+n(nw)+'</b>'+(pd?' · مدفوع: <b class="a">'+n(pd)+'</b>':'')+(ds?' · خصم: <b class="a">'+n(ds)+'</b>':'')+(fut?'<br>حركة بعد الأسبوع (شغل − دفع): <b style="color:var(--tx)">'+n(fut)+'</b>':'')+'<br><b style="color:var(--tx);font-size:15px">المتبقي الكلي: '+n(Math.max(x.bal,0))+'</b></div>';
+    var parts=[];
+    if(prior)parts.push('باقي قبل الأسبوع: <b class="r">'+n(prior)+'</b>');
+    if(nw)parts.push('شغل جديد: <b style="color:var(--tx)">'+n(nw)+'</b>');
+    if(pd)parts.push('مدفوع: <b class="a">'+n(pd)+'</b>');
+    if(ds)parts.push('خصم: <b class="a">'+n(ds)+'</b>');
+    return '<div class="sum" style="margin:6px 0;line-height:2">'+parts.join(' · ')+(fut?(parts.length?'<br>':'')+'حركة بعد الأسبوع (شغل − دفع): <b style="color:var(--tx)">'+n(fut)+'</b>':'')+((parts.length||fut)?'<br>':'')+'<b style="color:var(--tx);font-size:15px">المتبقي الكلي: '+n(Math.max(x.bal,0))+'</b></div>';
   }
   return balBoxOld(x);
 }
