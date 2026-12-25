@@ -1204,5 +1204,72 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
   }).catch(function(){st('مفيش نت: الشغل بيتحفظ على الجهاز. افتح الصفحة تاني لما النت يرجع.')});
 })();
 </script>
+
+<script>
+/* مزامنة الصور عبر Firestore (مصغّرة) */
+(function(){
+  if(typeof FB_CONFIG==='undefined'||!FB_CONFIG.apiKey)return;
+  var pc=null,inflight={},upDone={},tries=0,sub=null,fetching={};
+  function allIds(){
+    var ids={};
+    entries.forEach(function(e){
+      if(e.photos)Object.keys(e.photos).forEach(function(k){if(e.photos[k])ids[e.photos[k]]=1});
+      (e.items||[]).forEach(function(i){if(i.photo)ids[i.photo]=1});
+    });
+    return Object.keys(ids);
+  }
+  function shrink(d,cb){
+    var im=new Image();
+    im.onload=function(){
+      var q=[[800,0.6],[640,0.5],[480,0.45]],i=0;
+      (function go(){
+        var s=Math.min(1,q[i][0]/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+        cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
+        cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+        var o=cv.toDataURL('image/jpeg',q[i][1]);
+        if(o.length<700000||i===q.length-1)cb(o.length<900000?o:null);else{i++;go()}
+      })();
+    };
+    im.onerror=function(){cb(null)};
+    im.src=d;
+  }
+  function upload(id){
+    if(inflight[id]||upDone[id])return;
+    inflight[id]=1;
+    idbGet(id).then(function(v){
+      if(!v){upDone[id]=1;delete inflight[id];return}
+      shrink(v,function(o){
+        if(!o){upDone[id]=1;delete inflight[id];return}
+        pc.doc(id).set({d:o}).then(function(){upDone[id]=1;delete inflight[id]})
+          .catch(function(){delete inflight[id]});
+      });
+    }).catch(function(){delete inflight[id]});
+  }
+  function download(id){
+    if(fetching[id])return;
+    fetching[id]=1;
+    pc.doc(id).get().then(function(s){
+      if(s.exists&&s.data().d){
+        var v=s.data().d;imgCache[id]=v;setHash(id,v);idbPut(id,v).catch(function(){});
+        Array.prototype.forEach.call(document.querySelectorAll('img[data-im="'+id+'"]'),function(im){im.src=v});
+      }
+      delete fetching[id];
+    }).catch(function(){delete fetching[id]});
+  }
+  function tick(){
+    if(!window.firebase||!firebase.auth||!firebase.auth().currentUser)return;
+    if(!pc)pc=firebase.firestore().collection('i');
+    allIds().forEach(function(id){
+      if(imgCache[id]||upDone[id])return;
+      idbGet(id).then(function(v){
+        if(v){imgCache[id]=v;upload(id)}
+        else download(id);
+      }).catch(function(){});
+    });
+    allIds().forEach(function(id){if(imgCache[id]&&!upDone[id])upload(id)});
+  }
+  setInterval(tick,4000);
+})();
+</script>
 </body>
 </html>
