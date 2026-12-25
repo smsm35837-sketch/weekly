@@ -1121,5 +1121,88 @@ render();
 
 if('serviceWorker' in navigator){window.addEventListener('load',function(){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}})}
 </script>
+<script>
+/* مزامنة Firebase */
+var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"weekly-d6b08.firebaseapp.com",projectId:"weekly-d6b08"};
+(function(){
+  if(!FB_CONFIG.apiKey)return;
+  var BK='weekly-fb-base-v1',base={},R=null,pend={},col=null,unsub=null,timer=null,uid='';
+  var box=document.createElement('div');box.className='card';
+  box.innerHTML='<div class="sum" id="fbs">بيتصل…</div><div id="fbl" style="display:none"><input id="fbe" type="email" placeholder="الإيميل" autocomplete="username" dir="ltr"><input id="fbp" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><button type="button" class="btn" id="fbb">دخول ومزامنة</button></div>';
+  document.body.insertBefore(box,document.body.firstChild);
+  function $(i){return document.getElementById(i)}
+  function st(t){$('fbs').textContent=t}
+  function J(x){return JSON.stringify(x)}
+  function collect(){
+    var m={};
+    entries.forEach(function(e){m['e:'+e.id]=J(e)});
+    pays.forEach(function(p){m['p:'+p.id]=J(p)});
+    clients.forEach(function(c){m['c:'+c]='1'});
+    Object.keys(olds).forEach(function(c){m['o:'+c]=J(olds[c])});
+    Object.keys(prices).forEach(function(c){m['pr:'+c]=J(prices[c])});
+    wdata.people.forEach(function(p){m['wp:'+p]='1'});
+    Object.keys(wdata.days).forEach(function(d){Object.keys(wdata.days[d]).forEach(function(p){m['wd:'+d+'\n'+p]=J(wdata.days[d][p])})});
+    return m;
+  }
+  function apply(k,v){
+    var i=k.indexOf(':'),t=k.slice(0,i),id=k.slice(i+1),o=v===undefined?undefined:JSON.parse(v);
+    function upList(a){var x=a.findIndex(function(r){return String(r.id)===id});if(o===undefined){if(x>=0)a.splice(x,1)}else if(x>=0)a[x]=o;else a.push(o)}
+    function upName(a){var x=a.indexOf(id);if(o===undefined){if(x>=0)a.splice(x,1)}else if(x<0)a.push(id)}
+    function upMap(m){if(o===undefined)delete m[id];else m[id]=o}
+    if(t==='e')upList(entries);else if(t==='p')upList(pays);else if(t==='c')upName(clients);
+    else if(t==='o')upMap(olds);else if(t==='pr')upMap(prices);else if(t==='wp')upName(wdata.people);
+    else if(t==='wd'){var q=id.split('\n'),day=wDay(q[0]);if(o===undefined)delete day[q[1]];else day[q[1]]=o}
+  }
+  function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.closest('#list,#wlist,#pbk')}
+  function sync(){
+    if(!R||!col||busy())return;
+    var L=collect(),keys=Object.assign({},base,R,L),changed=false,dirty=false;
+    Object.keys(keys).forEach(function(k){
+      var l=L[k],r=R[k],b=base[k];
+      if(l===r){if(!pend[k]&&b!==l){if(l===undefined)delete base[k];else base[k]=l;dirty=true}return}
+      if(l!==b){if(!pend[k])push(k,l)}
+      else{apply(k,r);if(r===undefined)delete base[k];else base[k]=r;changed=dirty=true}
+    });
+    if(dirty)saveBase();
+    if(changed){save();savePay();saveC();saveO();savePr();saveW();render();drawBook();if($('pgD').style.display!=='none')drawW()}
+    st(Object.keys(pend).length?'⏳ بيرفع…':'☁️ متزامن');
+  }
+  function saveBase(){try{localStorage.setItem(BK,J({uid:uid,m:base}))}catch(e){}}
+  function push(k,v){
+    pend[k]=1;
+    var d=col.doc(encodeURIComponent(k));
+    (v===undefined?d.delete():d.set({k:k,v:v})).then(function(){
+      delete pend[k];if(v===undefined)delete base[k];else base[k]=v;saveBase();
+    }).catch(function(e){delete pend[k];stop('الرفع فشل: '+e.code+' (راجع الـ Rules)')});
+  }
+  function stop(msg){if(unsub)unsub();unsub=null;clearInterval(timer);R=null;col=null;if(msg)st(msg)}
+  function start(user){
+    stop();uid=user.uid;base={};pend={};
+    try{var s=JSON.parse(localStorage.getItem(BK)||'null');if(s&&s.uid===uid)base=s.m}catch(e){}
+    col=firebase.firestore().collection('r');st('بيزامن…');
+    var first=true;
+    unsub=col.onSnapshot({includeMetadataChanges:true},function(sn){
+      if(first&&sn.metadata.fromCache){st('مفيش نت، هيزامن أول ما يرجع');return}
+      var m={};sn.forEach(function(d){var x=d.data();m[x.k]=x.v});
+      if(first){
+        first=false;
+        if(!Object.keys(m).length)base={};
+        else if(!Object.keys(base).length&&!entries.length)clients.length=0;
+      }
+      R=m;sync();
+    },function(e){stop('المزامنة وقفت: '+e.code+' (راجع الـ Rules)')});
+    timer=setInterval(sync,2000);
+  }
+  function load(n){return new Promise(function(ok,no){var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-'+n+'-compat.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+  load('app').then(function(){return load('auth')}).then(function(){return load('firestore')}).then(function(){
+    firebase.initializeApp(FB_CONFIG);
+    firebase.auth().onAuthStateChanged(function(u){
+      $('fbl').style.display=u?'none':'';
+      if(u)start(u);else{stop();st('سجّل الدخول عشان تزامن')}
+    });
+    $('fbb').onclick=function(){st('بيدخل…');firebase.auth().signInWithEmailAndPassword($('fbe').value.trim(),$('fbp').value).catch(function(e){st('الدخول فشل: '+e.code)})};
+  }).catch(function(){st('مفيش نت: الشغل بيتحفظ على الجهاز. افتح الصفحة تاني لما النت يرجع.')});
+})();
+</script>
 </body>
 </html>
