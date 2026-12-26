@@ -67,6 +67,20 @@ label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
 .th{font-size:12px;color:var(--mut);padding:0 12px 6px}
 .th span:first-child{text-align:start}
 select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:6px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.pit{display:flex;flex-direction:column;justify-content:space-between;gap:2px;text-align:start;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font:inherit;min-width:0}
+.pit span{font-size:14px;line-height:1.35}
+.pit b{display:flex;justify-content:space-between;align-items:center;font-size:17px;color:var(--pri)}
+.pit i{font-style:normal;font-size:13px;background:var(--pri);color:#fff;border-radius:8px;padding:0 7px}
+.pit.on{border-color:var(--pri);background:var(--chip)}
+.ptools{display:flex;gap:6px;margin:8px 0 0}
+#days{padding:0 0 4px;scrollbar-width:none}
+#days .chip{padding:4px 10px}
+.roomrow{display:flex;gap:6px;align-items:center;margin-top:8px}
+.roomrow input{flex:1;min-width:0;margin:0}
+.roomrow .mini{white-space:nowrap;padding:10px 12px}
+.dhide{position:absolute;opacity:0;width:1px;height:1px;padding:0;border:0;margin:0;pointer-events:none}
+.fbbox{padding:6px 12px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -81,19 +95,19 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
 
 <div class="card">
   <div class="chips" id="days"></div>
-  <input type="date" id="dpick" style="margin-top:4px">
+  <input type="date" id="dpick" class="dhide" tabindex="-1" aria-label="اختيار تاريخ">
   <label>اسم العميل</label>
   <div style="position:relative"><div id="pick" class="pick up"></div><input id="client" placeholder="اختار العميل أو اكتب اسم جديد" autocomplete="off"></div>
   <datalist id="cl"></datalist>
   <div id="pbk"></div>
   <label>عملت إيه <button type="button" class="mini" data-mic="done">🎤 تكلّم</button></label>
-  <textarea id="done" style="height:130px" placeholder="اكتب كل بند في سطر وسعره في آخره: برواز تسريحه 250"></textarea>
+  <textarea id="done" style="height:76px" placeholder="اكتب كل بند في سطر وسعره في آخره: برواز تسريحه 250"></textarea>
   <div id="items"></div>
   <div class="sum" id="itot" style="margin-top:6px"></div>
   <div id="rph"></div>
   <div id="iph"></div>
-  <input id="iroom" placeholder="الأوضة (اختياري): ماهر السيد" style="margin-top:8px;margin-bottom:4px">
-  <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><button type="button" class="mini" id="phb">📷 صورة الأوضة</button><img id="phv" style="height:44px;border-radius:6px;display:none"><span class="sum" id="phs"></span></div>
+  <div class="roomrow"><input id="iroom" placeholder="الأوضة (اختياري)">
+  <div style="display:flex;gap:8px;align-items:center"><button type="button" class="mini" id="phb">📷 صورة الأوضة</button><img id="phv" style="height:44px;border-radius:6px;display:none"><span class="sum" id="phs"></span></div></div>
   <input type="file" id="phf" accept="image/*" style="display:none">
   <input type="file" id="phf2" accept="image/*" style="display:none">
   <details style="margin-top:10px"><summary style="cursor:pointer;color:var(--pri);font-weight:600;padding:6px 0">⚙️ خيارات إضافية (بند يدوي، هعمل إيه، الحساب والباقي)</summary>
@@ -237,6 +251,7 @@ function renderDays(){
   var inList=a.some(function(d){return iso(d)===sel});
   var h=a.map(function(d){var i=iso(d);return '<button class="chip'+(i===sel?' on':'')+'" data-day="'+i+'">'+(i===t?'النهاردة':DAYS[d.getDay()])+'<small>'+fmt(d)+'</small></button>'}).join('');
   if(!inList){var d2=parse(sel);h+='<button class="chip on" data-day="'+sel+'">'+DAYS[d2.getDay()]+'<small>'+fmt(d2)+'</small></button>'}
+  h+='<button type="button" class="chip" data-cal="1" aria-label="تاريخ تاني">📅</button>';
   document.getElementById('days').innerHTML=h;
   document.getElementById('dpick').value=sel;
 }
@@ -636,7 +651,7 @@ function addItem(silent){
 }
 document.getElementById('ia').onclick=function(){addItem()};
 document.getElementById('ip').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();addItem()}};
-document.getElementById('items').onclick=function(e){var b=e.target.closest('[data-ri]');if(b){cur.splice(+b.dataset.ri,1);renderItems()}};
+document.getElementById('items').onclick=function(e){var b=e.target.closest('[data-ri]');if(b){cur.splice(+b.dataset.ri,1);renderItems();drawBook()}};
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,micBtn=null;
 function micReset(){if(micBtn){micBtn.textContent='🎤 تكلّم';micBtn=null}rec=null}
 document.addEventListener('click',function(e){
@@ -982,13 +997,17 @@ function learnPrices(c,items){
   });
   if(ch)savePr();
 }
+var openAll=false;
 function drawBook(){
   var c=document.getElementById('client').value.trim(),b=getBook(c),x=document.getElementById('pbk');
   var ks=b?Object.keys(b):[];
   if(!ks.length){x.innerHTML='';return}
   ks.sort(function(a,z){return b[a].n<b[z].n?-1:1});
-  var h='<label>أصنافه (دوسة تضيف، ودوسة تانية ×2)</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+ks.map(function(k){return '<button type="button" class="chip" data-pb="'+esc(k)+'">'+esc(b[k].n)+' · '+n(b[k].p)+'</button>'}).join('')+'</div>';
-  h+='<button type="button" class="mini" data-pe="x" style="margin:8px 0">'+(openPe?'▾':'◂')+' تعديل أسعار العميل</button>';
+  var q={};cur.forEach(function(i){if(i.src)q[i.src]=(q[i.src]||0)+(i.q||1)});
+  var show=openAll?ks:ks.filter(function(k,i){return i<6||q[k]});
+  var h='<label>أصنافه (دوسة تضيف، ودوسة تانية ×2)</label><div class="pgrid">'+show.map(function(k){return '<button type="button" class="pit'+(q[k]?' on':'')+'" data-pb="'+esc(k)+'"><span>'+esc(b[k].n)+'</span><b>'+n(b[k].p)+(q[k]?'<i>×'+q[k]+'</i>':'')+'</b></button>'}).join('')+'</div><div class="ptools">';
+  if(ks.length>6)h+='<button type="button" class="mini" data-pa="x">'+(openAll?'عرض أقل':'كل الأصناف ('+ks.length+')')+'</button>';
+  h+='<button type="button" class="mini" data-pe="x">'+(openPe?'▾':'◂')+' تعديل الأسعار</button></div>';
   if(openPe)h+='<div class="card" style="padding:8px;margin:0 0 8px">'+ks.map(function(k){return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span style="flex:1">'+esc(b[k].n)+'</span><input data-ppk="'+esc(k)+'" value="'+b[k].p+'" inputmode="decimal" style="width:90px;margin:0"><button type="button" class="mini" data-pdl="'+esc(k)+'">✕</button></div>'}).join('')+'</div>';
   x.innerHTML=h;
 }
@@ -999,11 +1018,12 @@ function chipAdd(k){
   cur.forEach(function(i){if(i.src===k&&(i.room||'')===room)it=i});
   if(it){it.q=(it.q||1)+1;it.p=it.u*it.q;it.n=it.q+' '+it.base}
   else cur.push({n:b[k].n,p:b[k].p,room:room,src:k,u:b[k].p,q:1,base:b[k].n});
-  renderItems();
+  renderItems();drawBook();
 }
 var pbk=document.getElementById('pbk');
 pbk.onclick=function(e){
   var a=e.target.closest('[data-pb]');if(a){chipAdd(a.dataset.pb);return}
+  if(e.target.closest('[data-pa]')){openAll=!openAll;drawBook();return}
   var t=e.target.closest('[data-pe]');if(t){openPe=!openPe;drawBook();return}
   var d=e.target.closest('[data-pdl]');
   if(d){var c=document.getElementById('client').value.trim();if(prices[c]){delete prices[c][d.dataset.pdl];savePr()}drawBook()}
@@ -1127,7 +1147,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
 (function(){
   if(!FB_CONFIG.apiKey)return;
   var BK='weekly-fb-base-v1',base={},R=null,pend={},col=null,unsub=null,timer=null,uid='';
-  var box=document.createElement('div');box.className='card';
+  var box=document.createElement('div');box.className='card fbbox';
   box.innerHTML='<div class="sum" id="fbs">بيتصل…</div><div id="fbl" style="display:none"><input id="fbe" type="email" placeholder="الإيميل" autocomplete="username" dir="ltr"><input id="fbp" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr"><button type="button" class="btn" id="fbb">دخول ومزامنة</button></div>';
   document.body.insertBefore(box,document.body.firstChild);
   function $(i){return document.getElementById(i)}
@@ -1269,6 +1289,24 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
     allIds().forEach(function(id){if(imgCache[id]&&!upDone[id])upload(id)});
   }
   setInterval(tick,4000);
+})();
+</script>
+<script>
+(function(){
+  function g(i){return document.getElementById(i)}
+  g('days').addEventListener('click',function(e){
+    if(!e.target.closest('[data-cal]'))return;
+    var d=g('dpick');
+    try{d.showPicker()}catch(x){d.classList.remove('dhide');d.focus()}
+  });
+  function label(){
+    var c=g('client').value.trim(),t=sum2(cur)+sum2(parseLines().items)+(g('ip').value?num(g('ip').value):0);
+    if(!t)t=num(g('amt').value);
+    var x='إضافة'+(t?' '+n(t):'')+(c?' لـ '+c:'');
+    if(g('add').textContent!==x)g('add').textContent=x;
+  }
+  ['input','click','change'].forEach(function(ev){document.addEventListener(ev,function(){setTimeout(label,30)})});
+  setTimeout(label,100);
 })();
 </script>
 </body>
