@@ -120,7 +120,7 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
 <div class="chips" style="margin-bottom:8px;flex-wrap:wrap;overflow:visible">
   <button class="chip on" id="t1" style="flex:1 1 auto">✍️ تسجيل الشغل</button>
   <button class="chip" id="t2" style="flex:1 1 auto">📊 الأسبوع والبحث</button>
-  <button class="chip" id="t3" style="flex:1 1 auto">🧾 كشف حساب</button>
+  <button class="chip" id="t3" style="display:none">🧾 كشف حساب</button>
   <button class="chip" id="t4" style="flex:1 1 auto">👷 حضور</button>
   <button class="chip" id="t5" style="flex:1 1 auto">📋 اليومية</button>
 </div>
@@ -978,17 +978,45 @@ function cvPhoto(e,r){
 function clientView(nm){
   var d=document.createElement('div');
   d.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;background:var(--bg);color:var(--tx);z-index:90;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 28px);box-sizing:border-box';
-  d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label></div><div class="card"><label style="margin:0">رقم واتساب العميل</label><input id="cvph" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button type="button" class="btn wa" id="cvwa">📲 مراجعة وإرسال الحساب</button><div class="sum" id="cvmsg"></div></div><div id="cvb"></div></div>';
+  d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label></div><div class="card"><label style="margin:0">رقم واتساب العميل</label><input id="cvph" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button type="button" class="btn wa" id="cvwa">📲 مراجعة وإرسال الحساب</button><div class="sum" id="cvmsg"></div></div><div class="card"><label style="margin:0">حساب قديم (قبل أول شغل متسجّل)</label><input id="cvold" inputmode="decimal" placeholder="0"></div><div id="cvb"></div><button type="button" class="btn" id="cvcopy">نسخ الكشف</button><div class="card"><label style="margin:0">دفعة من العميل</label><input id="cva" inputmode="decimal" placeholder="المبلغ"><input type="date" id="cvd"><input id="cvn" placeholder="ملاحظة (اختياري)"><button type="button" class="btn" data-pay="">تسجيل الدفعة</button><button type="button" class="mini" data-pay="d" style="width:100%;margin-top:8px;padding:10px">تسجيل كخصم</button><div id="cvpl"></div></div></div>';
   document.body.appendChild(d);
   var waText='';
   d.querySelector('#cvph').value=phones[nm]||'';
+  d.querySelector('#cvold').value=olds[nm]||'';
+  d.querySelector('#cvold').onchange=function(){var v=num(this.value);if(v)olds[nm]=v;else delete olds[nm];saveO();draw();render()};
   d.querySelector('#cvph').onchange=function(){var v=this.value.trim();if(v)phones[nm]=v;else delete phones[nm];savePh()};
   d.querySelector('#cvwa').onclick=function(){
     d.querySelector('#cvph').onchange();
     if(!waNum(phones[nm])){d.querySelector('#cvmsg').textContent='اكتب رقم واتساب صحيح الأول';return}
     d.querySelector('#cvmsg').textContent='';draw();waConfirm(nm,waText);
   };
+  var del='';
+  function payList(){
+    var l=pays.filter(function(p){return p.client===nm}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
+    d.querySelector('#cvpl').innerHTML=l.map(function(p){return '<div class="invt plain"><span>'+fmt(parse(p.date))+' · '+(p.k==='d'?'خصم':'دفعة')+(p.note?' ('+esc(p.note)+')':'')+'</span><b>'+n(p.amt)+'</b><button type="button" class="mini" data-pd="'+p.id+'">'+(del===String(p.id)?'متأكد؟':'حذف')+'</button></div>'}).join('');
+  }
+  function changed(){savePay();draw();render()}
+  d.querySelector('#cvd').value=iso(new Date());
+  d.addEventListener('click',function(ev){
+    var a=ev.target.closest('[data-pay]'),x=ev.target.closest('[data-pd]');
+    if(a){
+      var v=num(d.querySelector('#cva').value);if(!(v>0))return;
+      var p={id:Date.now(),client:nm,date:d.querySelector('#cvd').value||iso(new Date()),amt:v,note:d.querySelector('#cvn').value.trim()};
+      if(a.dataset.pay)p.k='d';
+      pays.push(p);d.querySelector('#cva').value='';d.querySelector('#cvn').value='';del='';changed();
+    }else if(x){
+      if(del!==x.dataset.pd){del=x.dataset.pd;payList();return}
+      var i=pays.findIndex(function(p){return String(p.id)===del});if(i>=0)pays.splice(i,1);del='';changed();
+    }
+  });
+  d.querySelector('#cvcopy').onclick=function(){
+    var b=this;draw();
+    function ok(){b.textContent='اتنسخ ✓';setTimeout(function(){b.textContent='نسخ الكشف'},1500)}
+    function fb(){var t=document.createElement('textarea');t.value=waText;d.appendChild(t);t.select();document.execCommand('copy');t.remove();ok()}
+    try{navigator.clipboard.writeText(waText).then(ok,fb)}catch(e){fb()}
+  };
   function draw(){
+    payList();
     seenPh={};
     var rg=d.querySelector('#cvr').value,showP=d.querySelector('#cvp').checked,from='';
     if(rg==='w')from=iso(weekStart(0));else if(rg==='m'){var d0=new Date();d0.setDate(d0.getDate()-30);from=iso(d0)}
@@ -1015,7 +1043,7 @@ function clientView(nm){
     var sm=(showP&&(list.length||bal))?'<div class="card inv">'+lines.map(function(x){return '<div class="invt plain"><span>'+x[0]+'</span><b>'+n(x[1])+'</b></div>'}).join('')+'<div class="invt big2"><span>المتبقي</span><b style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'">'+(bal>0?n(bal):'خالص ✓')+'</b></div></div>':'';
     msg.push('');lines.forEach(function(x){msg.push(x[0]+': '+n(x[1]))});msg.push('المتبقي: '+(bal>0?n(bal):'خالص'));
     waText=msg.join('\n');
-    d.querySelector('#cvb').innerHTML=(h?sm+h:'<div class="empty">مفيش شغل في الفترة دي</div>');
+    d.querySelector('#cvb').innerHTML=sm+(h||'<div class="empty">مفيش شغل في الفترة دي</div>');
     loadThumbs();
   }
   d.querySelector('#cvr').onchange=draw;
@@ -1507,5 +1535,16 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
 })();
 </script>
 <style>.rsb{width:100%;margin-top:8px;padding:10px}</style>
+<script>
+(function(){
+  var sl=document.createElement('select');sl.id='cvpick';
+  var q=document.getElementById('q');q.parentNode.insertBefore(sl,q);
+  function fill(){sl.innerHTML='<option value="">🧾 افتح كشف أي عميل…</option>'+clients.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('')}
+  fill();
+  sl.onfocus=sl.onpointerdown=function(){if(sl.options.length!==clients.length+1)fill()};
+  document.getElementById('t2').addEventListener('click',fill);
+  sl.onchange=function(){if(sl.value)clientView(sl.value);sl.value=''};
+})();
+</script>
 </body>
 </html>
