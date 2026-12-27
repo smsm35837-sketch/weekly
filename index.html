@@ -1476,5 +1476,36 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
   };
 })();
 </script>
+<script>
+(function(){
+  var K='weekly-before-reset-v1';
+  var box=document.createElement('div');box.className='card';
+  box.innerHTML='<label style="margin:0">ابدأ من جديد</label><div class="sum">أسماء العملاء والأسعار وأرقام الواتساب بتفضل. قبل المسح بتتحفظ نسخة على الجهاز ده.</div><input id="rsw" placeholder="اكتب كلمة: مسح"><button type="button" class="mini rsb" data-r="bal">صفّر الدفعات والحساب القديم (الشغل يفضل)</button><button type="button" class="mini rsb" data-r="all">امسح الشغل والحسابات كلها</button><button type="button" class="mini rsb" data-r="undo">رجّع اللي اتمسح</button><div class="sum" id="rsm"></div>';
+  document.getElementById('pgB').appendChild(box);
+  function msg(t){document.getElementById('rsm').textContent=t}
+  function saveAll(){save();savePay();saveO();saveRv();render();drawBook()}
+  box.onclick=function(ev){
+    var b=ev.target.closest('[data-r]');if(!b)return;
+    var r=b.dataset.r,old=null;
+    try{old=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+    if(document.getElementById('rsw').value.trim()!=='مسح'){msg('اكتب كلمة «مسح» في الخانة الأول');return}
+    if(r==='undo'){
+      if(!old){msg('مفيش نسخة محفوظة على الجهاز ده');return}
+      entries.length=0;Array.prototype.push.apply(entries,old.entries);
+      pays.length=0;Array.prototype.push.apply(pays,old.pays);
+      Object.keys(olds).forEach(function(k){delete olds[k]});Object.assign(olds,old.olds);
+      saveAll();msg('رجعت البيانات ✓');
+    }else{
+      if(!entries.length&&!pays.length&&!Object.keys(olds).length){msg('مفيش حاجة تتمسح');return}
+      try{localStorage.setItem(K,JSON.stringify({entries:entries,pays:pays,olds:olds}))}catch(e){msg('ماقدرتش أحفظ نسخة، فما مسحتش حاجة');return}
+      pays.length=0;Object.keys(olds).forEach(function(k){delete olds[k]});Object.keys(reviewed).forEach(function(k){delete reviewed[k]});
+      if(r==='all')entries.length=0;else entries.forEach(function(e){e.rem=0});
+      saveAll();msg('اتمسح ✓ لو غلط دوس «رجّع اللي اتمسح»');
+    }
+    document.getElementById('rsw').value='';
+  };
+})();
+</script>
+<style>.rsb{width:100%;margin-top:8px;padding:10px}</style>
 </body>
 </html>
