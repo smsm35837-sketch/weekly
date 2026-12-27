@@ -891,9 +891,17 @@ render=function(){
 document.getElementById('q').oninput=function(){render()};
 document.getElementById('list').addEventListener('click',function(e){
   var w=e.target.closest('[data-wa]');if(!w)return;
-  var nm=w.dataset.wa;clientView(nm);
-  var v=document.body.lastElementChild;
-  if(waNum(phones[nm]))v.querySelector('#cvwa').click();else v.querySelector('#cvph').focus();
+  var nm=w.dataset.wa,o=document.createElement('div');o.className='ovl';
+  o.innerHTML='<div class="card sheet"><div class="cl">'+esc(nm)+' — تبعت إيه؟</div><button type="button" class="btn wa" data-s="img">🖼️ صورة الكشف</button><button type="button" class="btn" data-s="txt">💬 رسالة مكتوبة (القديم)</button><button type="button" class="mini" data-s="x" style="width:100%;margin-top:8px">إلغاء</button></div>';
+  document.body.appendChild(o);
+  o.onclick=function(ev){
+    var b=ev.target.closest('[data-s]');if(!b)return;var k=b.dataset.s;o.remove();
+    if(k==='x')return;
+    clientView(nm);var v=document.body.lastElementChild;
+    if(k==='img')v.querySelector('#cvimg').click();
+    else if(waNum(phones[nm]))v.querySelector('#cvwa').click();
+    else v.querySelector('#cvph').focus();
+  };
 });
 var pendPhoto=null,phTarget=null,imgCache={},idbP=null,pendPhotos={},rpTarget=null;
 function drawRph(){
@@ -978,7 +986,7 @@ function cvPhoto(e,r){
 function clientView(nm){
   var d=document.createElement('div');
   d.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;background:var(--bg);color:var(--tx);z-index:90;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 28px);box-sizing:border-box';
-  d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label></div><div class="card"><label style="margin:0">رقم واتساب العميل</label><input id="cvph" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button type="button" class="btn wa" id="cvwa">📲 مراجعة وإرسال الحساب</button><div class="sum" id="cvmsg"></div></div><div class="card"><label style="margin:0">حساب قديم (قبل أول شغل متسجّل)</label><input id="cvold" inputmode="decimal" placeholder="0"></div><div id="cvb"></div><button type="button" class="btn" id="cvcopy">نسخ الكشف</button><div class="card"><label style="margin:0">دفعة من العميل</label><input id="cva" inputmode="decimal" placeholder="المبلغ"><input type="date" id="cvd"><input id="cvn" placeholder="ملاحظة (اختياري)"><button type="button" class="btn" data-pay="">تسجيل الدفعة</button><button type="button" class="mini" data-pay="d" style="width:100%;margin-top:8px;padding:10px">تسجيل كخصم</button><div id="cvpl"></div></div></div>';
+  d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvdt" style="width:auto;margin:0 0 0 6px">إجمالي اليوم</label></div><div class="card"><label style="margin:0">رقم واتساب العميل</label><input id="cvph" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button type="button" class="btn wa" id="cvwa">📲 مراجعة وإرسال الحساب</button><div class="sum" id="cvmsg"></div></div><div class="card"><label style="margin:0">حساب قديم (قبل أول شغل متسجّل)</label><input id="cvold" inputmode="decimal" placeholder="0"></div><button type="button" class="btn wa" id="cvimg">🖼️ صورة الكشف</button><div id="cvb"></div><button type="button" class="btn" id="cvcopy">نسخ الكشف</button><div class="card"><label style="margin:0">دفعة من العميل</label><input id="cva" inputmode="decimal" placeholder="المبلغ"><input type="date" id="cvd"><input id="cvn" placeholder="ملاحظة (اختياري)"><button type="button" class="btn" data-pay="">تسجيل الدفعة</button><button type="button" class="mini" data-pay="d" style="width:100%;margin-top:8px;padding:10px">تسجيل كخصم</button><div id="cvpl"></div></div></div>';
   document.body.appendChild(d);
   var waText='';
   d.querySelector('#cvph').value=phones[nm]||'';
@@ -1021,11 +1029,14 @@ function clientView(nm){
     var rg=d.querySelector('#cvr').value,showP=d.querySelector('#cvp').checked,from='';
     if(rg==='w')from=iso(weekStart(0));else if(rg==='m'){var d0=new Date();d0.setDate(d0.getDate()-30);from=iso(d0)}
     var list=entries.filter(function(e){return e.client===nm&&(!from||e.date>=from)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
-    var tot=0,h='',msg=['كشف حساب '+nm];
+    var tot=0,h='',msg=['كشف حساب '+nm],days=[],dayT=d.querySelector('#cvdt').checked;
     list.forEach(function(e){
       var day=DAYS[parse(e.date).getDay()]+' '+fmt(parse(e.date)),t0=tot;
       h+='<div class="card inv"><div class="invh">'+day+'</div>';
       msg.push('','• '+day);
+      var dd0=days[days.length-1];if(!dd0||dd0.date!==e.date){dd0={date:e.date,day:day,rows:[],total:0};days.push(dd0)}
+      (e.items||[]).forEach(function(i){if(i.n!=='صورة الأوضة')dd0.rows.push([(i.room?i.room+': ':'')+i.n,i.p])});
+      if(!(e.items&&e.items.length)&&(e.done||e.amt))dd0.rows.push([String(e.done||'شغل'),e.amt]);
       var order=[],g={};
       (e.items||[]).forEach(function(i){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push(i)});
       order.forEach(function(r){
@@ -1033,13 +1044,18 @@ function clientView(nm){
         h+='<div class="room">'+(r?'<div class="rm">🚪 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){msg.push((r?r+': ':'')+i.n+(i.p?' = '+n(i.p):''));return '<tr><td>'+esc(i.n)+(i.photo?'<img data-im="'+i.photo+'">':'')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
       });
       if(!(e.items&&e.items.length)&&(e.done||e.amt)){h+='<table><tr><td>'+esc(e.done||'شغل')+'</td>'+(showP?'<td class="pr">'+(e.amt?n(e.amt):'')+'</td>':'')+'</tr></table>';tot+=+e.amt||0;msg.push(String(e.done||'شغل')+(e.amt?' = '+n(e.amt):''))}
-      h+=cvPhoto(e,'')+(showP&&tot>t0?'<div class="invt"><span>إجمالي اليوم</span><b>'+n(tot-t0)+'</b></div>':'')+'</div>';
+      h+=cvPhoto(e,'')+(showP&&dayT&&tot>t0?'<div class="invt"><span>إجمالي اليوم</span><b>'+n(tot-t0)+'</b></div>':'')+'</div>';
     });
     var dsc=pays.filter(function(p){return p.client===nm&&p.k==='d'&&(!from||p.date>=from)}).reduce(function(s,p){return s+(+p.amt||0)},0);
     var paid=pays.filter(function(p){return p.client===nm&&p.k!=='d'&&(!from||p.date>=from)}).reduce(function(s,p){return s+(+p.amt||0)},0);
     var bal=olds[nm]||0;ledgerRows(nm).forEach(function(x){bal+=x.d-x.c});
     var prior=Math.round((bal-tot+paid+dsc)*100)/100;
-    var lines=[['باقي من قبل',prior],['إجمالي الشغل',tot],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
+    days.forEach(function(x){x.total=x.rows.reduce(function(a,r){return a+(+r[1]||0)},0)});
+    var pl=rg==='w'?'باقي الأسبوع اللي فات':'باقي من قبل';
+    var lines=[[pl,prior],['شغل '+(rg==='w'?'الأسبوع':'الفترة'),tot],['الإجمالي',prior&&tot?Math.round((prior+tot)*100)/100:0],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
+    doc={nm:nm,showP:showP,dayT:dayT,days:days,lines:lines,bal:bal,
+      period:rg==='w'?'أسبوع '+fmt(weekStart(0))+' – '+fmt(new Date()):rg==='m'?'آخر 30 يوم':'كل الفترة',
+      pays:pays.filter(function(p){return p.client===nm&&(!from||p.date>=from)}).sort(function(a,b){return a.date<b.date?-1:1})};
     var sm=(showP&&(list.length||bal))?'<div class="card inv">'+lines.map(function(x){return '<div class="invt plain"><span>'+x[0]+'</span><b>'+n(x[1])+'</b></div>'}).join('')+'<div class="invt big2"><span>المتبقي</span><b style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'">'+(bal>0?n(bal):'خالص ✓')+'</b></div></div>':'';
     msg.push('');lines.forEach(function(x){msg.push(x[0]+': '+n(x[1]))});msg.push('المتبقي: '+(bal>0?n(bal):'خالص'));
     waText=msg.join('\n');
@@ -1048,6 +1064,9 @@ function clientView(nm){
   }
   d.querySelector('#cvr').onchange=draw;
   d.querySelector('#cvp').onchange=draw;
+  d.querySelector('#cvdt').onchange=draw;
+  var doc=null;
+  d.querySelector('#cvimg').onclick=function(){draw();stImage(doc)};
   d.querySelector('#cvx').onclick=function(){d.remove()};
   draw();
 }
@@ -1101,6 +1120,80 @@ function dayText(){
   });
   l.push('','إجمالي الشغل: '+n(work),'المدفوع: '+n(paid));
   return l.join('\n');
+}
+function stCanvas(o,withNum){
+  var W=1080,c=document.createElement('canvas'),x=c.getContext('2d');
+  var G='#0f3d2e',GD='#c9a227',INK='#17241f',MUT='#6b7a73',LN='#e4e9e6',SOFT='#f3f7f5';
+  var num1=(payinfo.x||{}).voda;
+  function font(sz,b){x.font=(b?'700 ':'400 ')+sz+'px Cairo, Tahoma, Arial, sans-serif'}
+  function wrap(t,w){var out=[],l='';String(t).split(/\s+/).forEach(function(q){var k=l?l+' '+q:q;if(x.measureText(k).width>w&&l){out.push(l);l=q}else l=k});out.push(l);return out}
+  function paint(draw){
+    function box(a,b,w,h,col){if(draw){x.fillStyle=col;x.fillRect(a,b,w,h)}}
+    function txt(t,a,b,sz,col,bold,al){font(sz,bold);if(draw){x.fillStyle=col;x.direction='rtl';x.textAlign=al||'right';x.fillText(t,a,b)}}
+    var y=0;
+    box(0,0,W,230,G);box(0,230,W,8,GD);
+    if(draw){x.fillStyle=GD;x.beginPath();x.arc(120,100,46,0,7);x.fill();x.fillRect(98,148,44,14);x.fillRect(104,168,32,10)}
+    txt('أبو ياسين للإضاءة الذكية',W-50,105,58,GD,true);
+    txt('كشف حساب العميل',W-50,180,36,'#ffffff');
+    txt(o.nm,W-50,315,50,INK,true);
+    txt(o.period,W-50,370,30,MUT);
+    txt('تاريخ الإصدار '+fmt(new Date())+'/'+new Date().getFullYear(),50,370,30,MUT,false,'left');
+    y=405;
+    box(50,y,W-100,170,GD);box(56,y+6,W-112,158,'#fffdf5');
+    txt(o.bal>0?'المبلغ المتبقي':o.bal<0?'رصيد ليك عندنا':'الحساب',W/2,y+55,32,MUT,false,'center');
+    txt(o.bal===0?'خالص ✓':n(Math.abs(o.bal))+' ج.م',W/2,y+135,72,G,true,'center');
+    y+=200;
+    if(o.showP)o.lines.forEach(function(l){var t=l[0]==='الإجمالي';box(50,y,W-100,66,t?SOFT:'#ffffff');box(50,y+65,W-100,2,LN);txt(l[0],W-70,y+44,32,INK,t);txt(n(l[1]),70,y+44,36,INK,true,'left');y+=66});
+    y+=30;
+    o.days.forEach(function(dy){
+      box(50,y,W-100,62,G);txt(dy.day,W-70,y+43,32,'#ffffff',true);y+=62;
+      dy.rows.forEach(function(r,k){
+        font(32);var ls=wrap(r[0],o.showP?700:920),h=28+ls.length*46;
+        box(50,y,W-100,h,k%2?SOFT:'#ffffff');box(50,y+h-2,W-100,2,LN);
+        ls.forEach(function(t,j){txt(t,W-70,y+48+j*46,32,INK)});
+        if(o.showP&&r[1])txt(n(r[1]),70,y+48,36,INK,true,'left');
+        y+=h;
+      });
+      if(o.showP&&o.dayT){box(50,y,W-100,62,'#faf3dc');txt('إجمالي اليوم',W-70,y+42,30,INK,true);txt(n(dy.total),70,y+43,36,G,true,'left');y+=62}
+      y+=22;
+    });
+    if(o.showP&&o.pays.length){
+      box(50,y,W-100,62,GD);txt('المدفوعات والخصومات',W-70,y+43,32,G,true);y+=62;
+      o.pays.forEach(function(p){var t=fmt(parse(p.date))+' · '+(p.k==='d'?'خصم':'دفعة')+(p.note?' ('+p.note+')':'');font(30);var ls=wrap(t,700),h=26+ls.length*44;box(50,y+h-2,W-100,2,LN);ls.forEach(function(q,j){txt(q,W-70,y+44+j*44,30,INK)});txt(n(p.amt),70,y+45,34,G,true,'left');y+=h});
+      y+=22;
+    }
+    if(withNum&&num1){box(50,y,W-100,150,SOFT);box(W-58,y,8,150,GD);txt('للتحويل (إنستاباي / فودافون كاش)',W-80,y+55,30,MUT);txt(num1,W-80,y+120,54,G,true);y+=175}
+    box(0,y+10,W,90,G);txt('شكرًا لتعاملكم معنا',W/2,y+68,32,GD,true,'center');
+    return y+100;
+  }
+  var H=Math.ceil(paint(false)),sc=Math.min(1,16000/H);
+  c.width=Math.round(W*sc);c.height=Math.round(H*sc);x=c.getContext('2d');x.scale(sc,sc);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);paint(true);
+  return c;
+}
+function stImage(o){
+  if(!o)return;
+  var v=document.createElement('div');v.className='ovl';
+  v.innerHTML='<div class="card sheet"><label class="pl"><input type="checkbox" class="wn"> أضيف رقم التحويل</label><input class="pno" dir="ltr" inputmode="tel" placeholder="رقم التحويل" style="display:none"><img style="width:100%;border:1px solid var(--line)" alt="معاينة الكشف"><button type="button" class="btn wa sh">📤 مشاركة على واتساب</button><button type="button" class="mini dl" style="width:100%;margin-top:8px;padding:10px">حفظ الصورة</button><button type="button" class="mini cl" style="width:100%;margin-top:8px">رجوع</button><div class="sum er"></div></div>';
+  document.body.appendChild(v);
+  var img=v.querySelector('img'),wn=v.querySelector('.wn'),pno=v.querySelector('.pno'),er=v.querySelector('.er'),blob=null,fname='kashf.png';
+  pno.value=(payinfo.x||{}).voda||'';
+  function make(){
+    blob=null;pno.style.display=wn.checked?'':'none';
+    try{var c=stCanvas(o,wn.checked);img.src=c.toDataURL('image/png');c.toBlob(function(b){blob=b},'image/png')}catch(e){er.textContent='ماقدرتش أعمل الصورة: '+e.message}
+  }
+  wn.onchange=make;
+  pno.onchange=function(){payinfo.x={voda:pno.value.trim()};savePI();make()};
+  function save1(){if(!blob)return;var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();er.textContent='لو ما اتحفظتش، دوس مطوّل على الصورة واختار حفظ.'}
+  v.querySelector('.dl').onclick=save1;
+  v.querySelector('.sh').onclick=function(){
+    if(!blob){er.textContent='استنى ثانية والصورة بتجهز';return}
+    var f;try{f=new File([blob],fname,{type:'image/png'})}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e.name!=='AbortError')er.textContent='المشاركة ما اشتغلتش، احفظ الصورة وابعتها من واتساب.'});
+    else{save1();er.textContent='المتصفح ده مش بيشارك الصور. احفظها وابعتها من واتساب.'}
+  };
+  v.querySelector('.cl').onclick=function(){v.remove()};
+  make();
 }
 function payBlock(i,v){var num=(payinfo.x||{}).voda,l=[];if(i)l.push('إنستاباي');if(v)l.push('فودافون كاش');return num&&l.length?'\n\nللتحويل ('+l.join(' أو ')+') على رقم:\n'+num:''}
 function waConfirm(nm,text){
