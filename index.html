@@ -1029,7 +1029,7 @@ function clientView(nm){
     var rg=d.querySelector('#cvr').value,showP=d.querySelector('#cvp').checked,from='';
     if(rg==='w')from=iso(weekStart(0));else if(rg==='m'){var d0=new Date();d0.setDate(d0.getDate()-30);from=iso(d0)}
     var list=entries.filter(function(e){return e.client===nm&&(!from||e.date>=from)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
-    var tot=0,h='',msg=['كشف حساب '+nm],days=[],dayT=d.querySelector('#cvdt').checked;
+    var tot=0,h='',msg=['بيان حساب '+nm],days=[],dayT=d.querySelector('#cvdt').checked;
     list.forEach(function(e){
       var day=DAYS[parse(e.date).getDay()]+' '+fmt(parse(e.date)),t0=tot;
       h+='<div class="card inv"><div class="invh">'+day+'</div>';
@@ -1051,7 +1051,7 @@ function clientView(nm){
     var bal=olds[nm]||0;ledgerRows(nm).forEach(function(x){bal+=x.d-x.c});
     var prior=Math.round((bal-tot+paid+dsc)*100)/100;
     days.forEach(function(x){x.total=x.rows.reduce(function(a,r){return a+(+r[1]||0)},0)});
-    var pl=rg==='w'?'باقي الأسبوع اللي فات':'باقي من قبل';
+    var pl='رصيد سابق';
     var lines=[[pl,prior],['شغل '+(rg==='w'?'الأسبوع':'الفترة'),tot],['الإجمالي',prior&&tot?Math.round((prior+tot)*100)/100:0],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
     doc={nm:nm,showP:showP,dayT:dayT,days:days,lines:lines,bal:bal,
       period:rg==='w'?'أسبوع '+fmt(weekStart(0))+' – '+fmt(new Date()):rg==='m'?'آخر 30 يوم':'كل الفترة',
@@ -1134,7 +1134,7 @@ function stCanvas(o,withNum){
     box(0,0,W,230,G);box(0,230,W,8,GD);
     if(draw){x.fillStyle=GD;x.beginPath();x.arc(120,100,46,0,7);x.fill();x.fillRect(98,148,44,14);x.fillRect(104,168,32,10)}
     txt('أبو ياسين للإضاءة الذكية',W-50,105,58,GD,true);
-    txt('كشف حساب العميل',W-50,180,36,'#ffffff');
+    txt('بيان حساب',W-50,180,36,'#ffffff');
     txt(o.nm,W-50,315,50,INK,true);
     txt(o.period,W-50,370,30,MUT);
     txt('تاريخ الإصدار '+fmt(new Date())+'/'+new Date().getFullYear(),50,370,30,MUT,false,'left');
