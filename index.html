@@ -594,6 +594,11 @@ function stData(){
 }
 function stRender(){
   var x=stData(),out=[],tot=0,rem=sum(x.list,'rem'),lastD='',lastR='',rt=0,oldv=num(document.getElementById('stold').value),wd=document.getElementById('std').checked;
+  var rg=document.getElementById('str').value,from=rg==='w'?iso(weekStart(0)):'';
+  if(rg==='m'){var d0=new Date();d0.setDate(d0.getDate()-30);from=iso(d0)}
+  if(from)ledgerRows(x.c).forEach(function(r){if(r.date<from)oldv+=r.d-r.c});
+  oldv=Math.round(oldv*100)/100;
+  var ol=from?'باقي من قبل':'حساب قديم';
   x.list.forEach(function(e){
     var d=DAYS[parse(e.date).getDay()]+' '+fmt(parse(e.date));
     if(e.items&&e.items.length)e.items.forEach(function(i){out.push({d:d,t:i.n,p:+i.p||0,r:i.room||''})});
@@ -606,9 +611,9 @@ function stRender(){
     t+=l.t+(l.p?' '+n(l.p):'')+'\n';tot+=l.p;rt+=l.p;
   });
   if(lastR&&rt){t+='إجمالي '+lastR+': '+n(rt)+'\n'}
-  t+=out.length?'\nالإجمالي: '+n(tot)+((rem||oldv)?(rem?'\nالباقي: '+n(rem):'')+(oldv?'\nحساب قديم: '+n(oldv):'')+'\nالإجمالي الكلي: '+n(tot+rem+oldv):''):'\nمفيش شغل مسجل للعميل في الفترة دي';
+  t+=out.length?'\nالإجمالي: '+n(tot)+((rem||oldv)?(rem?'\nالباقي: '+n(rem):'')+(oldv?'\n'+ol+': '+n(oldv):'')+'\nالإجمالي الكلي: '+n(tot+rem+oldv):''):'\nمفيش شغل مسجل للعميل في الفترة دي'+(oldv?'\n'+ol+': '+n(oldv):'');
   var sm=document.getElementById('stsum');
-  sm.innerHTML=out.length?'<div class="big">الإجمالي: '+n(tot)+'</div><div class="big" style="color:var(--bad)">الباقي: '+n(rem)+'</div>'+((rem||oldv)?(oldv?'<div class="big" style="color:var(--bad)">حساب قديم: '+n(oldv)+'</div>':'')+'<div class="big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px">الإجمالي الكلي: '+n(tot+rem+oldv)+'</div>':''):'';
+  sm.innerHTML=out.length?'<div class="big">الإجمالي: '+n(tot)+'</div><div class="big" style="color:var(--bad)">الباقي: '+n(rem)+'</div>'+((rem||oldv)?(oldv?'<div class="big" style="color:var(--bad)">'+ol+': '+n(oldv)+'</div>':'')+'<div class="big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px">الإجمالي الكلي: '+n(tot+rem+oldv)+'</div>':''):(oldv?'<div class="big" style="color:var(--bad)">'+ol+': '+n(oldv)+'</div>':'');
   var ta=document.getElementById('stout');ta.value=t;ta.style.height=Math.min(420,Math.max(160,t.split('\n').length*28+30))+'px';
 }
 ['stc','str','std'].forEach(function(i){document.getElementById(i).onchange=stRender});
