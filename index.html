@@ -1056,8 +1056,8 @@ function clientView(nm){
     doc={nm:nm,showP:showP,dayT:dayT,days:days,lines:lines,bal:bal,
       period:rg==='w'?'أسبوع '+fmt(weekStart(0))+' – '+fmt(new Date()):rg==='m'?'آخر 30 يوم':'كل الفترة',
       pays:pays.filter(function(p){return p.client===nm&&(!from||p.date>=from)}).sort(function(a,b){return a.date<b.date?-1:1})};
-    var sm=(showP&&(list.length||bal))?'<div class="card inv">'+lines.map(function(x){return '<div class="invt plain"><span>'+x[0]+'</span><b>'+n(x[1])+'</b></div>'}).join('')+'<div class="invt big2"><span>المتبقي</span><b style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'">'+(bal>0?n(bal):'خالص ✓')+'</b></div></div>':'';
-    msg.push('');lines.forEach(function(x){msg.push(x[0]+': '+n(x[1]))});msg.push('المتبقي: '+(bal>0?n(bal):'خالص'));
+    var sm=(showP&&(list.length||bal))?'<div class="card inv">'+lines.map(function(x){return '<div class="invt plain"><span>'+x[0]+'</span><b>'+n(x[1])+'</b></div>'}).join('')+'<div class="invt big2"><span>إجمالي الحساب</span><b style="color:'+(bal>0?'var(--bad)':'var(--ok)')+'">'+(bal>0?n(bal):'خالص ✓')+'</b></div></div>':'';
+    msg.push('');lines.forEach(function(x){msg.push(x[0]+': '+n(x[1]))});msg.push('إجمالي الحساب: '+(bal>0?n(bal):'خالص'));
     waText=msg.join('\n');
     d.querySelector('#cvb').innerHTML=sm+(h||'<div class="empty">مفيش شغل في الفترة دي</div>');
     loadThumbs();
@@ -1140,7 +1140,7 @@ function stCanvas(o,withNum){
     txt('تاريخ الإصدار '+fmt(new Date())+'/'+new Date().getFullYear(),50,370,30,MUT,false,'left');
     y=405;
     box(50,y,W-100,170,GD);box(56,y+6,W-112,158,'#fffdf5');
-    txt(o.bal>0?'المبلغ المتبقي':o.bal<0?'رصيد ليك عندنا':'الحساب',W/2,y+55,32,MUT,false,'center');
+    txt(o.bal>0?'إجمالي الحساب':o.bal<0?'رصيد ليك عندنا':'الحساب',W/2,y+55,32,MUT,false,'center');
     txt(o.bal===0?'خالص ✓':n(Math.abs(o.bal))+' ج.م',W/2,y+135,72,G,true,'center');
     y+=200;
     if(o.showP)o.lines.forEach(function(l){var t=l[0]==='الإجمالي';box(50,y,W-100,66,t?SOFT:'#ffffff');box(50,y+65,W-100,2,LN);txt(l[0],W-70,y+44,32,INK,t);txt(n(l[1]),70,y+44,36,INK,true,'left');y+=66});
