@@ -1016,22 +1016,21 @@ function waNum(v){var d=String(v||'').replace(/[٠-٩]/g,function(c){return c.ch
 var PIK='weekly-payinfo-v1',payinfo={};
 try{payinfo=JSON.parse(localStorage.getItem(PIK)||'{}')||{}}catch(e){payinfo={}}
 function savePI(){try{localStorage.setItem(PIK,JSON.stringify(payinfo))}catch(e){}}
-function onlyLink(v){var m=String(v||'').match(/https?:\/\/\S+/);return m?m[0]:String(v||'').trim()}
-function payBlock(i,v){var x=payinfo.x||{},l=[];if(i&&x.insta)l.push('إنستاباي:',onlyLink(x.insta));if(v&&x.voda)l.push('فودافون كاش:',x.voda);return l.length?'\n\nللتحويل:\n'+l.join('\n'):''}
+function payBlock(i,v){var num=(payinfo.x||{}).voda,l=[];if(i)l.push('إنستاباي');if(v)l.push('فودافون كاش');return num&&l.length?'\n\nللتحويل ('+l.join(' أو ')+') على رقم:\n'+num:''}
 function waConfirm(nm,text){
   var o=document.createElement('div');o.className='ovl';
-  o.innerHTML='<div class="card sheet"><div class="cl">راجع الرسالة قبل الإرسال</div><div class="sum">'+esc(nm)+' — <span dir="ltr">'+esc(waNum(phones[nm]))+'</span></div><textarea style="height:36vh"></textarea><label class="pl"><input type="checkbox" class="pci"> أضيف لينك إنستاباي</label><input class="pin" dir="ltr" placeholder="لينك إنستاباي" style="display:none"><label class="pl"><input type="checkbox" class="pcv"> أضيف رقم فودافون كاش</label><input class="pvo" dir="ltr" inputmode="tel" placeholder="رقم فودافون كاش" style="display:none"><button type="button" class="btn wa">تأكيد وفتح واتساب</button><button type="button" class="mini" style="width:100%;margin-top:8px">إلغاء</button></div>';
+  o.innerHTML='<div class="card sheet"><div class="cl">راجع الرسالة قبل الإرسال</div><div class="sum">'+esc(nm)+' — <span dir="ltr">'+esc(waNum(phones[nm]))+'</span></div><textarea style="height:36vh"></textarea><label class="pl"><input type="checkbox" class="pci"> إنستاباي</label><label class="pl"><input type="checkbox" class="pcv"> فودافون كاش</label><input class="pvo" dir="ltr" inputmode="tel" placeholder="رقم التحويل" style="display:none"><button type="button" class="btn wa">تأكيد وفتح واتساب</button><button type="button" class="mini" style="width:100%;margin-top:8px">إلغاء</button></div>';
   document.body.appendChild(o);
   var t=o.querySelector('textarea');t.value=text;
-  var ci=o.querySelector('.pci'),cv=o.querySelector('.pcv'),pin=o.querySelector('.pin'),pvo=o.querySelector('.pvo'),added='';
-  pin.value=onlyLink((payinfo.x||{}).insta);pvo.value=(payinfo.x||{}).voda||'';
+  var ci=o.querySelector('.pci'),cv=o.querySelector('.pcv'),pvo=o.querySelector('.pvo'),added='';
+  pvo.value=(payinfo.x||{}).voda||'';
   function upd(){
     if(added){t.value=t.value.split(added).join('');added=''}
-    pin.style.display=ci.checked?'':'none';pvo.style.display=cv.checked?'':'none';
+    pvo.style.display=ci.checked||cv.checked?'':'none';
     added=payBlock(ci.checked,cv.checked);t.value+=added;
   }
   ci.onchange=cv.onchange=upd;
-  pin.onchange=pvo.onchange=function(){pin.value=onlyLink(pin.value);payinfo.x={insta:pin.value,voda:pvo.value.trim()};savePI();upd()};
+  pvo.onchange=function(){payinfo.x={voda:pvo.value.trim()};savePI();upd()};
   o.querySelector('.wa').onclick=function(){window.open('https://wa.me/'+waNum(phones[nm])+'?text='+encodeURIComponent(t.value),'_blank');o.remove()};
   o.querySelector('.mini').onclick=function(){o.remove()};
 }
