@@ -1034,7 +1034,10 @@ function clientView(nm){
       var day=DAYS[parse(e.date).getDay()]+' '+fmt(parse(e.date)),t0=tot;
       h+='<div class="card inv"><div class="invh">'+day+'</div>';
       msg.push('','• '+day);
-      var dd0=days[days.length-1];if(!dd0||dd0.date!==e.date){dd0={date:e.date,day:day,rows:[],total:0};days.push(dd0)}
+      var dd0=days[days.length-1];if(!dd0||dd0.date!==e.date){dd0={date:e.date,day:day,rows:[],total:0,ph:[]};days.push(dd0)}
+      var addPh=function(t,id){if(id&&!dd0.ph.some(function(q){return q[1]===id}))dd0.ph.push([t,id])};
+      (e.items||[]).forEach(function(i){addPh(i.n==='صورة الأوضة'?(i.room||''):i.n,i.photo)});
+      Object.keys(e.photos||{}).forEach(function(r){addPh(r,e.photos[r])});
       (e.items||[]).forEach(function(i){if(i.n!=='صورة الأوضة')dd0.rows.push([(i.room?i.room+': ':'')+i.n,i.p])});
       if(!(e.items&&e.items.length)&&(e.done||e.amt))dd0.rows.push([String(e.done||'شغل'),e.amt]);
       var order=[],g={};
@@ -1154,6 +1157,16 @@ function stCanvas(o,withNum){
         if(o.showP&&r[1])txt(n(r[1]),70,y+48,36,INK,true,'left');
         y+=h;
       });
+      var ph=(o.img?dy.ph:[]).filter(function(q){return o.img[q[1]]});
+      for(var a=0;a<ph.length;a+=2){
+        y+=16;
+        for(var b=0;b<2&&a+b<ph.length;b++){
+          var im=o.img[ph[a+b][1]],solo=ph.length-a===1,cw=solo?980:482,ch=solo?700:520,cx=solo?50:(b?50:548),k=Math.min(cw/im.width,ch/im.height),iw=im.width*k,ih=im.height*k;
+          box(cx,y,cw,ch,SOFT);if(draw)x.drawImage(im,cx+(cw-iw)/2,y+(ch-ih)/2,iw,ih);
+          if(ph[a+b][0]){font(28);txt(wrap(ph[a+b][0],cw-20)[0],cx+cw/2,y+ch+40,28,INK,false,'center')}
+        }
+        y+=(ph.length-a===1?700:520)+56;
+      }
       if(o.showP&&o.dayT){box(50,y,W-100,62,'#faf3dc');txt('إجمالي اليوم',W-70,y+42,30,INK,true);txt(n(dy.total),70,y+43,36,G,true,'left');y+=62}
       y+=22;
     });
@@ -1174,26 +1187,45 @@ function stCanvas(o,withNum){
 function stImage(o){
   if(!o)return;
   var v=document.createElement('div');v.className='ovl';
-  v.innerHTML='<div class="card sheet"><label class="pl"><input type="checkbox" class="wn"> أضيف رقم التحويل</label><input class="pno" dir="ltr" inputmode="tel" placeholder="رقم التحويل" style="display:none"><img style="width:100%;border:1px solid var(--line)" alt="معاينة الكشف"><button type="button" class="btn wa sh">📤 مشاركة على واتساب</button><button type="button" class="mini dl" style="width:100%;margin-top:8px;padding:10px">حفظ الصورة</button><button type="button" class="mini cl" style="width:100%;margin-top:8px">رجوع</button><div class="sum er"></div></div>';
+  v.innerHTML='<div class="card sheet"><label class="pl phl" style="display:none"><input type="checkbox" class="wp" checked> أضيف صور الشغل</label><label class="pl"><input type="checkbox" class="wn"> أضيف رقم التحويل</label><input class="pno" dir="ltr" inputmode="tel" placeholder="رقم التحويل" style="display:none"><img style="width:100%;border:1px solid var(--line)" alt="معاينة الكشف"><button type="button" class="btn wa sh">📤 مشاركة على واتساب</button><button type="button" class="mini dl" style="width:100%;margin-top:8px;padding:10px">حفظ الصورة</button><button type="button" class="mini cl" style="width:100%;margin-top:8px">رجوع</button><div class="sum er"></div></div>';
   document.body.appendChild(v);
   var img=v.querySelector('img'),wn=v.querySelector('.wn'),pno=v.querySelector('.pno'),er=v.querySelector('.er'),blob=null,fname='kashf.png';
   pno.value=(payinfo.x||{}).voda||'';
-  function make(){
-    blob=null;pno.style.display=wn.checked?'':'none';
-    try{var c=stCanvas(o,wn.checked);img.src=c.toDataURL('image/png');c.toBlob(function(b){blob=b},'image/png')}catch(e){er.textContent='ماقدرتش أعمل الصورة: '+e.message}
+  var loaded={},ready=false,wp=v.querySelector('.wp');
+  function getSrc(id){
+    if(imgCache[id])return Promise.resolve(imgCache[id]);
+    return idbGet(id).catch(function(){}).then(function(d){
+      if(d||!window.firebase||!firebase.apps.length||!firebase.auth().currentUser)return d;
+      return firebase.firestore().collection('i').doc(id).get().then(function(z){return z.exists?z.data().d:null}).catch(function(){return null});
+    });
   }
-  wn.onchange=make;
+  function make(){
+    if(!ready)return;
+    o.img=wp.checked?loaded:null;
+    blob=null;pno.style.display=wn.checked?'':'none';
+    try{var c=stCanvas(o,wn.checked),ty=o.img&&Object.keys(o.img).length?'image/jpeg':'image/png';fname=ty==='image/jpeg'?'kashf.jpg':'kashf.png';img.src=c.toDataURL(ty,0.9);c.toBlob(function(b){blob=b},ty,0.9)}catch(e){er.textContent='ماقدرتش أعمل الصورة: '+e.message}
+  }
+  wn.onchange=make;wp.onchange=make;
   pno.onchange=function(){payinfo.x={voda:pno.value.trim()};savePI();make()};
   function save1(){if(!blob)return;var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();er.textContent='لو ما اتحفظتش، دوس مطوّل على الصورة واختار حفظ.'}
   v.querySelector('.dl').onclick=save1;
   v.querySelector('.sh').onclick=function(){
     if(!blob){er.textContent='استنى ثانية والصورة بتجهز';return}
-    var f;try{f=new File([blob],fname,{type:'image/png'})}catch(e){}
+    var f;try{f=new File([blob],fname,{type:blob.type})}catch(e){}
     if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e.name!=='AbortError')er.textContent='المشاركة ما اشتغلتش، احفظ الصورة وابعتها من واتساب.'});
     else{save1();er.textContent='المتصفح ده مش بيشارك الصور. احفظها وابعتها من واتساب.'}
   };
   v.querySelector('.cl').onclick=function(){v.remove()};
-  make();
+  var ids=[];o.days.forEach(function(d){d.ph.forEach(function(q){ids.push(q[1])})});
+  if(ids.length){v.querySelector('.phl').style.display='';er.textContent='بيجهّز الصور…'}
+  Promise.all(ids.map(function(id){return getSrc(id).then(function(src){
+    if(!src)return;
+    return new Promise(function(ok){var im=new Image();im.onload=function(){loaded[id]=im;ok()};im.onerror=ok;im.src=src});
+  }).catch(function(){})})).then(function(){
+    ready=true;var miss=ids.filter(function(id){return !loaded[id]}).length;
+    er.textContent=miss?'فيه '+miss+' صورة مش موجودة على الجهاز ده ولسه ما اترفعتش.':'';
+    make();
+  });
 }
 function payBlock(i,v){var num=(payinfo.x||{}).voda,l=[];if(i)l.push('إنستاباي');if(v)l.push('فودافون كاش');return num&&l.length?'\n\nللتحويل ('+l.join(' أو ')+') على رقم:\n'+num:''}
 function waConfirm(nm,text){
