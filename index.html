@@ -100,6 +100,9 @@ label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
   body{max-width:100%;padding:0;background:#fff;color:#000}
   .card,.inv{break-inside:avoid;box-shadow:none}
 }
+@media screen{:root:not([data-theme="dark"]) body{--mut:#3f4a5a;--line:#c3ccd8;--tx:#0d141d}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--mut:#c0cad6;--line:#3d4b5e;--tx:#f4f7fb}}
+body{font-size:17px}label,.sum,.kpi small{font-size:15px}.badge,.ccr small,.chip small{font-size:13px}
 </style>
 </head>
 <body>
@@ -140,6 +143,7 @@ label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
 
     <label>البنود / عملت إيه</label>
     <textarea id="done" style="height:78px" placeholder="اكتب كل بند في سطر وسعره في آخره: برواز تسريحه 250"></textarea>
+    <div id="sugg" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div>
     <div id="items"></div>
     <div class="sum" id="itot" style="margin-top:6px"></div>
 
@@ -613,7 +617,19 @@ document.getElementById('dprint').onclick=function(){window.print()};
 document.getElementById('bkdl').onclick=function(){var blob=new Blob([backup()],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='weekly-backup-'+iso(new Date())+'.json';a.click()};
 function tab(w){[1,2,3,4,5].forEach(function(i){document.getElementById('pg'+'ABCDE'.charAt(i-1)).style.display=i===w?'':'none';document.getElementById('t'+i).classList.toggle('on',i===w)});if(w===2)render();window.scrollTo(0,0)}
 [1,2,3,4,5].forEach(function(i){document.getElementById('t'+i).onclick=function(){tab(i)}});
-loadDraft();renderItems();render();
+var zm=100;try{zm=+localStorage.getItem('weekly-zoom')||100}catch(e){}
+function zoom(v){zm=Math.min(160,Math.max(80,v));document.body.style.zoom=zm/100;$('zval').textContent=zm+'%';try{localStorage.setItem('weekly-zoom',zm)}catch(e){}}
+$('zin').onclick=function(){zoom(zm+10)};$('zout').onclick=function(){zoom(zm-10)};$('zval').onclick=function(){zoom(100)};
+var sg=[];
+function renderSugg(){
+  var c=$('client').value.trim(),m=new Map();
+  entries.forEach(function(e){if(e.client===c)(e.items||[]).forEach(function(i){m.delete(i.n);m.set(i.n,+i.p||0)})});
+  sg=Array.from(m).reverse().slice(0,12);
+  $('sugg').innerHTML=sg.map(function(x,k){return '<button type="button" class="chip" data-s="'+k+'">＋ '+esc(x[0])+' '+(x[1]?n(x[1]):'')+'</button>'}).join('');
+}
+$('sugg').onclick=function(e){var b=e.target.closest('[data-s]');if(!b)return;var x=sg[+b.dataset.s],t=$('done');t.value=(t.value.trim()?t.value.replace(/\s+$/,'')+'\n':'')+x[0]+(x[1]?' '+x[1]:'');renderItems()};
+$('client').addEventListener('input',renderSugg);$('pick').addEventListener('click',renderSugg);$('add').addEventListener('click',renderSugg);$('clearDraft').addEventListener('click',renderSugg);
+loadDraft();renderItems();render();renderSugg();zoom(zm);
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 </script>
 </body>
