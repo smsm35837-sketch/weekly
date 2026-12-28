@@ -1637,8 +1637,21 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
 (function(){
   var K='weekly-before-reset-v1';
   var box=document.createElement('div');box.className='card';
-  box.innerHTML='<label style="margin:0">ابدأ من جديد</label><div class="sum">أسماء العملاء والأسعار وأرقام الواتساب بتفضل. قبل المسح بتتحفظ نسخة على الجهاز ده.</div><input id="rsw" placeholder="اكتب كلمة: مسح"><button type="button" class="mini rsb" data-r="bal">صفّر الدفعات والحساب القديم (الشغل يفضل)</button><button type="button" class="mini rsb" data-r="all">امسح الشغل والحسابات كلها</button><button type="button" class="mini rsb" data-r="undo">رجّع اللي اتمسح</button><div class="sum" id="rsm"></div>';
+  box.innerHTML='<label style="margin:0">ابدأ من جديد</label><div class="sum">أسماء العملاء والأسعار وأرقام الواتساب بتفضل. قبل المسح بتتحفظ نسخة على الجهاز ده.</div><input id="rsw" placeholder="اكتب كلمة: مسح"><div class="rs1"><label>مسح عميل واحد (شغله وحسابه ودفعاته)</label><select id="rsc"></select><label class="pl"><input type="checkbox" id="rsn"> وامسح اسمه من القايمة</label><button type="button" class="mini rsb" data-r="one">امسح العميل ده بس</button></div><button type="button" class="mini rsb" data-r="bal">صفّر الدفعات والحساب القديم (الشغل يفضل)</button><button type="button" class="mini rsb" data-r="all">امسح الشغل والحسابات كلها</button><button type="button" class="mini rsb" data-r="undo">رجّع اللي اتمسح</button><div class="sum" id="rsm"></div>';
+  var lock=document.createElement('button');lock.type='button';lock.id='rslock';lock.className='mini';lock.textContent='🔒';lock.setAttribute('aria-label','المسح');
+  var taps=0,tt=0;
+  function hide(){box.style.display='none';taps=0;lock.textContent='🔒';document.getElementById('rsw').value='';msg('')}
+  lock.onclick=function(){
+    if(box.style.display!=='none'){hide();return}
+    clearTimeout(tt);taps++;
+    if(taps>=3){taps=0;box.style.display='';lock.textContent='🔓';fill();box.scrollIntoView({block:'nearest'});return}
+    lock.textContent='🔒 '+(3-taps);tt=setTimeout(function(){taps=0;lock.textContent='🔒'},1500);
+  };
+  document.getElementById('pgB').appendChild(lock);
   document.getElementById('pgB').appendChild(box);
+  box.style.display='none';
+  document.getElementById('t2').addEventListener('click',hide);
+  function fill(){document.getElementById('rsc').innerHTML='<option value="">اختار العميل…</option>'+clients.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('')}
   function msg(t){document.getElementById('rsm').textContent=t}
   function saveAll(){save();savePay();saveO();saveRv();render();drawBook()}
   box.onclick=function(ev){
@@ -1648,10 +1661,21 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
     if(document.getElementById('rsw').value.trim()!=='مسح'){msg('اكتب كلمة «مسح» في الخانة الأول');return}
     if(r==='undo'){
       if(!old){msg('مفيش نسخة محفوظة على الجهاز ده');return}
-      entries.length=0;Array.prototype.push.apply(entries,old.entries);
-      pays.length=0;Array.prototype.push.apply(pays,old.pays);
-      Object.keys(olds).forEach(function(k){delete olds[k]});Object.assign(olds,old.olds);
-      saveAll();msg('رجعت البيانات ✓');
+      [[entries,old.entries],[pays,old.pays]].forEach(function(q){q[1].forEach(function(o){var c=q[0].filter(function(y){return y.id===o.id})[0];if(!c)q[0].push(o);else if(o.rem&&!c.rem)c.rem=o.rem})});
+      Object.keys(old.olds).forEach(function(k){if(!olds[k])olds[k]=old.olds[k]});
+      (old.names||[]).forEach(function(c){if(clients.indexOf(c)<0)clients.push(c)});
+      saveC();saveAll();msg('رجعت البيانات ✓');
+    }else if(r==='one'){
+      var c=document.getElementById('rsc').value;if(!c){msg('اختار العميل الأول');return}
+      var mine=function(y){return y.client===c},es=entries.filter(mine),ps=pays.filter(mine),ol={},nm=document.getElementById('rsn').checked;
+      if(olds[c])ol[c]=olds[c];
+      if(!es.length&&!ps.length&&!olds[c]&&!nm){msg('العميل ده مالوش حاجة تتمسح');return}
+      try{localStorage.setItem(K,JSON.stringify({entries:es,pays:ps,olds:ol,names:nm?[c]:[]}))}catch(e){msg('ماقدرتش أحفظ نسخة، فما مسحتش حاجة');return}
+      for(var i=entries.length-1;i>=0;i--)if(mine(entries[i]))entries.splice(i,1);
+      for(var j=pays.length-1;j>=0;j--)if(mine(pays[j]))pays.splice(j,1);
+      delete olds[c];
+      if(nm){var x=clients.indexOf(c);if(x>=0)clients.splice(x,1);saveC();document.getElementById('rsn').checked=false}
+      saveAll();fill();msg('اتمسح «'+c+'» ✓ لو غلط دوس «رجّع اللي اتمسح»');
     }else{
       if(!entries.length&&!pays.length&&!Object.keys(olds).length){msg('مفيش حاجة تتمسح');return}
       try{localStorage.setItem(K,JSON.stringify({entries:entries,pays:pays,olds:olds}))}catch(e){msg('ماقدرتش أحفظ نسخة، فما مسحتش حاجة');return}
@@ -1663,7 +1687,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
   };
 })();
 </script>
-<style>.rsb{width:100%;margin-top:8px;padding:10px}</style>
+<style>.rsb{width:100%;margin-top:8px;padding:10px}#rslock{display:block;margin:4px auto 12px;padding:6px 14px;opacity:.6}.rs1{border:1px solid var(--line);border-radius:12px;padding:8px;margin:8px 0}</style>
 <script>
 (function(){
   var sl=document.createElement('select');sl.id='cvpick';
