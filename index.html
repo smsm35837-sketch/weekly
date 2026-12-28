@@ -277,6 +277,11 @@ function sum(l,k){return l.reduce(function(a,e){return a+(+e[k]||0)},0)}
 function inWeek(e){var w=weekDays();return e.date>=iso(w[0])&&e.date<=iso(w[6])}
 function wkLabel(s){var a=wsOf(parse(s)),b=new Date(a);b.setDate(a.getDate()+6);return 'أسبوع '+fmt(a)+' – '+fmt(b)}
 function query(){return document.getElementById('q').value.trim().toLowerCase()}
+function deleteEntryPhotos(e){
+  if(!e)return;
+  if(e.photos)Object.keys(e.photos).forEach(function(k){if(e.photos[k])idbDel(e.photos[k])});
+  if(Array.isArray(e.items))e.items.forEach(function(i){if(i&&i.photo)idbDel(i.photo)});
+}
 
 function renderDays(){
   var t=iso(new Date()),a=[];
@@ -318,8 +323,8 @@ function rowHtml(e,hideDate){
   return '<div class="e">'+(hideDate?'':'<span class="d">'+DAYS[parse(e.date).getDay()]+' '+fmt(parse(e.date))+'</span>')+
     (e.done?'<p class="ok">✔ '+esc(e.done)+'</p>':'')+
     (e.todo?'<p class="wt">⏳ '+esc(e.todo)+'</p>':'')+itemsHtml(e.items,e)+money+
-    photoHtml(e,'')+'<div class="acts"><button type="button" class="mini" data-ph="'+e.id+'|">📷 صورة</button>'+(e.todo?'<button class="mini" data-fin="'+e.id+'">تم ✓</button>':'')+
-    '<button class="mini" data-del="'+e.id+'">'+(pend==e.id?'متأكد؟ احذف':'حذف')+'</button></div></div>';
+    photoHtml(e,'')+'<div class="acts"><button type="button" class="mini" data-ph="'+e.id+'|">📷 صورة</button>'+(e.todo?'<button type="button" class="mini" data-fin="'+e.id+'">تم ✓</button>':'')+
+    '<button type="button" class="mini" data-del="'+e.id+'">'+(pend==e.id?'متأكد؟ احذف':'حذف')+'</button></div></div>';
 }
 function render(){
   renderDays();
@@ -334,7 +339,7 @@ function render(){
   }
   if(r.names.length)h+='<div class="th"><span>العميل</span><span>الحساب</span><span>الباقي</span><span>الإجمالي</span></div>';
   r.names.forEach(function(nm){
-    var rows=r.g[nm].slice().sort(function(a,b){return q?(a.date<b.date?1:a.date>b.date?-1:b.id-a.id):(a.date<b.date?-1:a.date>b.date?1:a.id-b.id)});
+    var rows=r.g[nm].slice().sort(function(a,b){return q?(a.date<b.date?1:a.date>b.date?-1:a.id-b.id):(a.date<b.date?-1:a.date>b.date?1:a.id-b.id)});
     var body='',lastW='',lastDt='';
     rows.forEach(function(e){
       if(q){var wl=wkLabel(e.date);if(wl!==lastW){body+='<div class="wl">'+wl+'</div>';lastW=wl}}
@@ -417,7 +422,7 @@ document.getElementById('list').onclick=function(e){
       if(en3&&en3.items){
         var rmI=en3.items[+q3[1]];if(rmI&&rmI.photo)idbDel(rmI.photo);en3.items.splice(+q3[1],1);en3.amt=sum2(en3.items);
         if(!en3.items.length&&!en3.done&&!en3.todo&&!en3.rem){
-          if(en3.photos)Object.keys(en3.photos).forEach(function(k){idbDel(en3.photos[k])});
+          deleteEntryPhotos(en3);
           entries=entries.filter(function(y){return y!==en3});
         }
         save();
@@ -459,7 +464,7 @@ document.getElementById('list').onclick=function(e){
   if(tg){var k=tg.dataset.tg;openSet[k]=!openSet[k];render();return}
   var f=e.target.closest('[data-fin]'),x=e.target.closest('[data-del]');
   if(f){var en=entries.filter(function(y){return y.id==f.dataset.fin})[0];en.done=(en.done?en.done+' + ':'')+en.todo;en.todo='';save();render()}
-  if(x){if(pend==x.dataset.del){entries=entries.filter(function(y){if(y.id==pend&&y.photos)Object.keys(y.photos).forEach(function(k){idbDel(y.photos[k])});if(y.id==pend&&y.items)y.items.forEach(function(i){if(i.photo)idbDel(i.photo)});return y.id!=pend});pend='';save()}else pend=x.dataset.del;render()}
+  if(x){if(pend==x.dataset.del){entries=entries.filter(function(y){if(y.id==pend){deleteEntryPhotos(y);return false}return true});pend='';save()}else pend=x.dataset.del;render()}
 };
 document.getElementById('copy').onclick=function(){
   var t=textOut(),b=document.getElementById('copy');
@@ -507,15 +512,10 @@ document.getElementById('bulkb').onclick=function(){
   blocks.forEach(function(b){
     var lines=b.split('\n').map(function(l){return l.trim()}).filter(Boolean);
     if(lines.length<2)return;
-    var name=lines.shift(),pb=parseBlock(lines,getBook(resolveName(name))),its=pb.items,rest=pb.rest,rem=pb.rem;lines=[];
+    var name=lines.shift(),resolved=resolveName(name);
+    var pb=parseBlock(lines,getBook(resolved)),its=pb.items,rest=pb.rest,rem=pb.rem;
     var ex=known.indexOf(name)>=0?[name]:known.filter(function(k){return k.toLowerCase().indexOf(name.toLowerCase())>=0});
     if(ex.length===1)name=ex[0];
-    lines.forEach(function(l){
-      var r=l.match(/^باقي\s*[:=\-]?\s*([0-9٠-٩][0-9٠-٩.,٫]*)$/);
-      if(r){rem+=num(r[1]);return}
-      var m=l.match(/^(.*?)[\s:=\-–—]*([0-9٠-٩][0-9٠-٩.,٫]+)$/);
-      if(m&&m[1].trim())its.push({n:m[1].trim(),p:num(m[2])});else rest.push(l);
-    });
     if(!its.length&&!rest.length&&!rem)return;
     entries.push({id:Date.now()+added,client:name,date:bdate,done:rest.join('\n'),todo:'',amt:sum2(its),rem:rem,items:its});
     learnPrices(resolveName(name),its);added++;cnt+=its.length;
@@ -616,9 +616,6 @@ function stRender(){
   sm.innerHTML=out.length?'<div class="big">الإجمالي: '+n(tot)+'</div><div class="big" style="color:var(--bad)">الباقي: '+n(rem)+'</div>'+((rem||oldv)?(oldv?'<div class="big" style="color:var(--bad)">'+ol+': '+n(oldv)+'</div>':'')+'<div class="big" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px">الإجمالي الكلي: '+n(tot+rem+oldv)+'</div>':''):(oldv?'<div class="big" style="color:var(--bad)">'+ol+': '+n(oldv)+'</div>':'');
   var ta=document.getElementById('stout');ta.value=t;ta.style.height=Math.min(420,Math.max(160,t.split('\n').length*28+30))+'px';
 }
-['stc','str','std'].forEach(function(i){document.getElementById(i).onchange=stRender});
-document.getElementById('stc').onchange=function(){loadOld();stRender()};
-document.getElementById('stold').oninput=function(){var c=document.getElementById('stc').value,v=num(this.value);if(v)olds[c]=v;else delete olds[c];saveO();stRender()};
 document.getElementById('stcopy').onclick=function(){
   var t=document.getElementById('stout').value,b=document.getElementById('stcopy');
   function ok(){b.textContent='اتنسخ ✓';setTimeout(function(){b.textContent='نسخ الكشف'},1500)}
@@ -674,14 +671,6 @@ function itemsHtml(items,e){
   }).join('');
 }
 function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem}}
-function parseLinesOld(){
-  var items=[],rest=[];
-  document.getElementById('done').value.split('\n').forEach(function(l){
-    var m=l.trim().match(/^(.*?)[\s:=\-–—]*([0-9٠-٩][0-9٠-٩.,٫]+)$/);
-    if(m&&m[1].trim())items.push({n:m[1].trim(),p:num(m[2])});else if(l.trim())rest.push(l.trim());
-  });
-  return {items:items,rest:rest};
-}
 document.getElementById('done').oninput=renderItems;
 function addItem(silent){
   var iN=document.getElementById('iname'),iP=document.getElementById('ip'),nm=iN.value.trim(),p=num(iP.value);
@@ -784,9 +773,9 @@ stRender=function(){
 };
 var stInitOld=stInit;
 stInit=function(){document.getElementById('pydate').value=iso(new Date());stInitOld()};
-['str','std'].forEach(function(i){document.getElementById(i).onchange=function(){stRender()}});
-document.getElementById('stmode').onchange=function(){stRender()};
-document.getElementById('stroom').onchange=function(){stRender()};
+document.getElementById('stc').onchange=function(){loadOld();stRender()};
+['str','std','stmode','stroom'].forEach(function(i){document.getElementById(i).onchange=function(){stRender()}});
+document.getElementById('stold').oninput=function(){var c=document.getElementById('stc').value,v=num(this.value);if(v)olds[c]=v;else delete olds[c];saveO();stRender()};
 document.getElementById('pydate').value=iso(new Date());
 document.getElementById('pyadd').onclick=function(){
   var c=document.getElementById('stc').value,a=num(document.getElementById('pyamt').value),dt=document.getElementById('pydate').value||iso(new Date()),nt=document.getElementById('pynote').value.trim(),m=document.getElementById('pymsg');
@@ -1201,7 +1190,7 @@ function stImage(o){
   function getSrc(id){
     if(imgCache[id])return Promise.resolve(imgCache[id]);
     return idbGet(id).catch(function(){}).then(function(d){
-      if(d||!window.firebase||!firebase.apps.length||!firebase.auth().currentUser)return d;
+      if(d||!window.firebase||!firebase.apps||!firebase.apps.length||!firebase.auth||!firebase.firestore||!firebase.auth().currentUser)return d;
       return firebase.firestore().collection('i').doc(id).get().then(function(z){return z.exists?z.data().d:null}).catch(function(){return null});
     });
   }
@@ -1516,7 +1505,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
 /* مزامنة الصور عبر Firestore (مصغّرة) */
 (function(){
   if(typeof FB_CONFIG==='undefined'||!FB_CONFIG.apiKey)return;
-  var pc=null,inflight={},upDone={},tries=0,sub=null,fetching={};
+  var pc=null,inflight={},upDone={},sub=null,fetching={};
   function allIds(){
     var ids={};
     entries.forEach(function(e){
@@ -1564,7 +1553,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
     }).catch(function(){delete fetching[id]});
   }
   function tick(){
-    if(!window.firebase||!firebase.auth||!firebase.auth().currentUser)return;
+    if(!window.firebase||!firebase.auth||!firebase.firestore||!firebase.auth().currentUser)return;
     if(!pc)pc=firebase.firestore().collection('i');
     allIds().forEach(function(id){
       if(imgCache[id]||upDone[id])return;
@@ -1622,8 +1611,12 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
       if(dDel!==a.ddl){dDel=a.ddl}
       else{
         f=find(a.ddl);if(!f.e)return;
-        if(f.i>=0){f.e.items.splice(f.i,1);f.e.amt=sum2(f.e.items)}
-        if(f.i<0||(!f.e.items.length&&!f.e.rem&&!f.e.todo))entries.splice(entries.indexOf(f.e),1);
+        if(f.i>=0&&f.e.items){var rmIt=f.e.items[f.i];if(rmIt&&rmIt.photo)idbDel(rmIt.photo);f.e.items.splice(f.i,1);f.e.amt=sum2(f.e.items)}
+        else if(f.i<0){f.e.done='';f.e.amt=0}
+        if((!f.e.items||!f.e.items.length)&&!f.e.done&&!f.e.rem&&!f.e.todo){
+          deleteEntryPhotos(f.e);
+          entries.splice(entries.indexOf(f.e),1);
+        }
         save();dDel='';
       }
     }
