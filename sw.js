@@ -1,4 +1,4 @@
-var CACHE = 'weekly-app-v2';
+var CACHE = 'weekly-app-v4';
 var FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
