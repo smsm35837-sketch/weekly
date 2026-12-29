@@ -156,6 +156,8 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
     <input id="rold" inputmode="decimal" placeholder="0">
   </details>
   <div class="sum" id="micmsg" style="margin-top:8px"></div>
+  <label>المدفوع الآن (اختياري)</label><input id="pnow" inputmode="decimal" placeholder="0">
+  <div class="sum" id="pbal"></div>
   <button class="btn" id="add" style="position:sticky;bottom:10px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)">إضافة</button>
 </div>
 
@@ -339,7 +341,7 @@ function render(){
   }
   if(r.names.length)h+='<div class="th"><span>العميل</span><span>الحساب</span><span>الباقي</span><span>الإجمالي</span></div>';
   r.names.forEach(function(nm){
-    var rows=r.g[nm].slice().sort(function(a,b){return q?(a.date<b.date?1:a.date>b.date?-1:a.id-b.id):(a.date<b.date?-1:a.date>b.date?1:a.id-b.id)});
+    var rows=r.g[nm].slice().sort(function(a,b){return q?(a.date<b.date?1:a.date>b.date?-1:b.id-a.id):(a.date<b.date?-1:a.date>b.date?1:a.id-b.id)});
     var body='',lastW='',lastDt='';
     rows.forEach(function(e){
       if(q){var wl=wkLabel(e.date);if(wl!==lastW){body+='<div class="wl">'+wl+'</div>';lastW=wl}}
@@ -362,10 +364,20 @@ document.getElementById('add').onclick=function(){
   var c=document.getElementById('client').value.trim(),d=document.getElementById('done').value.trim(),t=document.getElementById('todo').value.trim();
   var ov=document.getElementById('rold').value.trim();
   if(c&&ov!==''){var nv=num(ov);if(nv)olds[c]=nv;else delete olds[c];saveO();document.getElementById('micmsg').textContent='اتحفظ الحساب القديم لـ '+c}
+  var pre=parseLines(),typed=document.getElementById('ip').value?[{n:document.getElementById('iname').value.trim()||'بند',p:num(document.getElementById('ip').value)}]:[];
+  var plist=cur.concat(pre.items,typed);
+  if(c&&plist.length&&isDup(c,sel,plist,'')){
+    var key=c+'|'+sel+'|'+sigOf(plist);
+    if(dupArm!==key){dupArm=key;document.getElementById('micmsg').textContent='⚠️ نفس الشغل متسجّل لـ '+c+' في اليوم ده. لو قصدك تسجّله تاني دوس «إضافة» مرة كمان.';return}
+  }
+  dupArm='';
   addItem(true);
-  var pl=parseLines();if(pl.items.length){cur=cur.concat(pl.items);d=pl.rest.join('\n')}
+  var pl=parseLines(),paid=num(document.getElementById('pnow').value)+(pl.paid||0);if(pl.items.length||pl.paid){cur=cur.concat(pl.items);d=pl.rest.join('\n')}
   var a=cur.length?sum2(cur):num(document.getElementById('amt').value),r=num(document.getElementById('rem').value)+(pl.rem||0);
-  if(!c||(!d&&!t&&!a&&!r&&!cur.length&&!pendPhoto&&!Object.keys(pendPhotos).length))return;
+  var noWork=!d&&!t&&!a&&!r&&!cur.length&&!pendPhoto&&!Object.keys(pendPhotos).length;
+  if(!c||(noWork&&!paid))return;
+  if(paid>0){pays.push({id:Date.now()+1,client:c,date:sel,amt:paid,note:'مع تسجيل الشغل'});savePay();document.getElementById('pnow').value=''}
+  if(noWork){document.getElementById('done').value='';document.getElementById('micmsg').textContent='اتسجّلت دفعة '+n(paid)+' لـ '+c+' ✓';if(clients.indexOf(c)<0){clients.push(c);saveC()}render();return}
   var phRoom=document.getElementById('iroom').value.trim()||(cur[0]&&cur[0].room)||'',ph={};
   if(pendPhoto){
     if(phRoom&&!cur.some(function(i){return i.room===phRoom}))cur.push({n:'صورة الأوضة',p:0,room:phRoom});
@@ -474,7 +486,7 @@ document.getElementById('copy').onclick=function(){
 function fb(t,ok){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}a.remove()}
 function bmsg(t){document.getElementById('bkmsg').textContent=t}
 document.getElementById('bk').onclick=function(){
-  var t=JSON.stringify({v:1,entries:entries,clients:clients,olds:olds,pays:pays,prices:prices,workers:wdata});
+  var t=JSON.stringify({v:1,entries:entries,clients:clients,olds:olds,pays:pays,prices:prices,workers:wdata,phones:phones,payinfo:payinfo,reviewed:reviewed});
   function ok(){bmsg('اتنسخت ✓ ('+entries.length+' إدخال). الصقها في الرسائل المحفوظة في تليجرام.')}
   try{navigator.clipboard.writeText(t).then(ok,function(){fb(t,ok)})}catch(e){fb(t,ok)}
 };
@@ -485,7 +497,7 @@ document.getElementById('rb').onclick=function(){
   if(!Array.isArray(list)){bmsg('النص مش نسخة احتياطية صحيحة.');return}
   var have={};entries.forEach(function(e){have[e.id]=1});
   var add=0;
-  list.forEach(function(e){if(e&&e.id&&e.client&&e.date&&!have[e.id]){entries.push({id:e.id,client:String(e.client),date:String(e.date),done:String(e.done||''),todo:String(e.todo||''),amt:+e.amt||0,rem:+e.rem||0,items:Array.isArray(e.items)?e.items.map(function(i){var c2={};for(var k in i)if(k!=='photo')c2[k]=i[k];return c2}):[]});have[e.id]=1;add++}});
+  list.forEach(function(e){if(e&&e.id&&e.client&&e.date&&!have[e.id]){entries.push({id:e.id,client:String(e.client),date:String(e.date),done:String(e.done||''),todo:String(e.todo||''),amt:+e.amt||0,rem:+e.rem||0,items:Array.isArray(e.items)?e.items:[],photos:e.photos&&typeof e.photos==='object'?e.photos:{}});have[e.id]=1;add++}});
   if(Array.isArray(d.pays)){var hp={};pays.forEach(function(p){hp[p.id]=1});d.pays.forEach(function(p){if(p&&p.id&&p.client&&!hp[p.id]){pays.push({id:p.id,client:String(p.client),date:String(p.date),amt:+p.amt||0,note:String(p.note||''),k:p.k==='d'?'d':''});hp[p.id]=1}});savePay()}
   if(d.olds&&typeof d.olds==='object'){Object.keys(d.olds).forEach(function(k){if(!olds[k]&&+d.olds[k])olds[k]=+d.olds[k]});saveO()}
   if(d.workers&&Array.isArray(d.workers.people)&&d.workers.days){
@@ -495,6 +507,8 @@ document.getElementById('rb').onclick=function(){
   }
   if(d.prices&&typeof d.prices==='object'){Object.keys(d.prices).forEach(function(cl){var sp=d.prices[cl];if(!sp||typeof sp!=='object')return;prices[cl]=prices[cl]||{};Object.keys(sp).forEach(function(k){if(!prices[cl][k]&&sp[k]&&+sp[k].p>0)prices[cl][k]={n:String(sp[k].n||k),p:+sp[k].p}})});savePr()}
   if(Array.isArray(d.clients)){d.clients.forEach(function(x){if(typeof x==='string'&&x&&clients.indexOf(x)<0)clients.push(x)});saveC()}
+  [[d.phones,phones],[d.payinfo,payinfo],[d.reviewed,reviewed]].forEach(function(q){if(q[0]&&typeof q[0]==='object')Object.keys(q[0]).forEach(function(k){if(!q[1][k])q[1][k]=q[0][k]})});
+  savePh();savePI();saveRv();
   save();document.getElementById('rs').value='';render();
   bmsg('اتسترجع '+add+' إدخال جديد'+(list.length-add>0?' (و'+(list.length-add)+' موجودين أصلًا)':'')+'.');
 };
@@ -507,23 +521,31 @@ document.getElementById('bulkb').onclick=function(){
     if(dv.indexOf('-')<0){var pp=dv.split('/'),yy=new Date().getFullYear();dv=yy+'-'+(+pp[1]<10?'0':'')+(+pp[1])+'-'+(+pp[0]<10?'0':'')+(+pp[0])}
     bdate=dv;raw=raw.slice(mm[0].length);
   }
-  var blocks=raw.split(/\n\s*\n/),added=0,cnt=0;
+  var blocks=raw.split(/\n\s*\n/),added=0,cnt=0,paidN=0,skipped=[],bad=[],force=bulkArm===document.getElementById('bulk').value;
   var known=Array.from(new Set(clients.concat(entries.map(function(e){return e.client}))));
-  blocks.forEach(function(b){
+  blocks.forEach(function(b,bi){
     var lines=b.split('\n').map(function(l){return l.trim()}).filter(Boolean);
-    if(lines.length<2)return;
+    if(!lines.length)return;
+    if(lines.length<2){bad.push(b);return}
     var name=lines.shift(),resolved=resolveName(name);
-    var pb=parseBlock(lines,getBook(resolved)),its=pb.items,rest=pb.rest,rem=pb.rem;
+    var pb=parseBlock(lines,getBook(resolved)),its=pb.items,rest=pb.rest,rem=pb.rem,paid=pb.paid;
     var ex=known.indexOf(name)>=0?[name]:known.filter(function(k){return k.toLowerCase().indexOf(name.toLowerCase())>=0});
     if(ex.length===1)name=ex[0];
-    if(!its.length&&!rest.length&&!rem)return;
-    entries.push({id:Date.now()+added,client:name,date:bdate,done:rest.join('\n'),todo:'',amt:sum2(its),rem:rem,items:its});
-    learnPrices(resolveName(name),its);added++;cnt+=its.length;
+    var work=its.length||rest.length||rem;
+    if(!work&&!paid){bad.push(b);return}
+    if(!force&&its.length&&isDup(name,bdate,its,'')){skipped.push(b);return}
+    if(work){entries.push({id:Date.now()+added*2,client:name,date:bdate,done:rest.join('\n'),todo:'',amt:sum2(its),rem:rem,items:its});learnPrices(resolveName(name),its)}
+    if(paid>0){pays.push({id:Date.now()+added*2+1,client:name,date:bdate,amt:paid,note:'تسجيل مجمّع'});paidN+=paid}
+    added++;cnt+=its.length;
   });
   var bm=document.getElementById('bulkm');
-  if(!added){bm.textContent='مفيش حاجة اتسجّلت. اكتب اسم العميل في سطر وتحته بنوده.';return}
-  save();document.getElementById('bulk').value='';render();
-  bm.textContent='اتسجّل '+added+' عميل ('+cnt+' بند) ✓';
+  var left=skipped.concat(bad),head=mm?mm[0].trim()+'\n':'',box=document.getElementById('bulk');
+  if(added){save();savePay();render();box.value=left.length?head+left.join('\n\n'):''}
+  bulkArm=skipped.length?box.value:'';
+  var t=added?'اتسجّل '+added+' عميل ('+cnt+' بند'+(paidN?' · مدفوع '+n(paidN):'')+') ✓':'مفيش حاجة اتسجّلت.';
+  if(skipped.length)t+=' · ⚠️ '+skipped.length+' متسجّلين قبل كده وسبتهم في الخانة، لو عايز تكررهم دوس تاني.';
+  if(bad.length)t+=' · '+bad.length+' ناقصين (اسم العميل في سطر وتحته البنود).';
+  bm.textContent=t;
 };
 (function(){
   var FK='weekly-fix-comma-v1',fixN=0;
@@ -631,11 +653,13 @@ function renderItems(){
   drawRph();drawIph();
 }
 function parseBlock(lines,book){
-  var items=[],rest=[],rem=0,room='',used=true;
+  var items=[],rest=[],rem=0,paid=0,room='',used=true;
   lines.forEach(function(l){
     l=l.trim();if(!l)return;
     var r=l.match(/^باقي\s*[:=\-]?\s*([0-9٠-٩][0-9٠-٩.,٫]*)$/);
     if(r){rem+=num(r[1]);return}
+    var pm=l.match(/^(?:المدفوع|مدفوع|دفعة|دفع)\s*[:=\-]?\s*([0-9٠-٩][0-9٠-٩.,٫]*)$/);
+    if(pm){paid+=num(pm[1]);return}
     var m=l.match(/^(.*?)[\s:=\-–—]*([0-9٠-٩][0-9٠-٩.,٫]+)$/);
     var bm=(m&&m[1].trim())?null:bookMatch(book,l);
     if(m&&m[1].trim()){items.push({n:m[1].trim(),p:num(m[2]),room:room});used=true}
@@ -643,7 +667,7 @@ function parseBlock(lines,book){
     else{if(room&&!used)rest.push(room);room=l;used=false}
   });
   if(room&&!used)rest.push(room);
-  return {items:items,rest:rest,rem:rem};
+  return {items:items,rest:rest,rem:rem,paid:paid};
 }
 function photoHtml(e,r){
   if(!e||!e.photos||!e.photos[r])return '';
@@ -670,7 +694,7 @@ function itemsHtml(items,e){
     return '<div style="margin-top:6px">'+(r?'<div class="rm">🚪 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+l.map(function(o){return itemLine(o.i,e,o.ix)}).join('')+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(tot)+'</b></div>':'')+'</div>';
   }).join('');
 }
-function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem}}
+function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem,paid:b.paid}}
 document.getElementById('done').oninput=renderItems;
 function addItem(silent){
   var iN=document.getElementById('iname'),iP=document.getElementById('ip'),nm=iN.value.trim(),p=num(iP.value);
@@ -1714,5 +1738,83 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
 })();
 </script>
 <style>.slr{animation:slr .22s ease-out}.sll{animation:sll .22s ease-out}@keyframes slr{from{transform:translateX(-35%);opacity:.3}}@keyframes sll{from{transform:translateX(35%);opacity:.3}}body{overflow-x:hidden}</style>
+<script>
+var dupArm='',bulkArm='';
+function sigOf(l){return JSON.stringify(l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){return (i.room||'')+'|'+i.n+'|'+(+i.p||0)}).sort())}
+function isDup(c,date,list){var g=sigOf(list);return g!=='[]'&&entries.some(function(e){return e.client===c&&e.date===date&&sigOf(e.items||[])===g})}
+function balOf(c){return Math.round(((+olds[c]||0)+ledgerRows(c).reduce(function(a,r){return a+r.d-r.c},0))*100)/100}
+(function(){
+  function g(i){return document.getElementById(i)}
+  function client(){return g('client').value.trim()}
+  // كرر آخر تسجيل
+  var rb=document.createElement('button');rb.type='button';rb.className='mini';rb.id='rep';rb.textContent='🔁 كرر آخر تسجيل';rb.style.display='none';
+  g('pbk').parentNode.insertBefore(rb,g('pbk').nextSibling);
+  function last(c){return entries.filter(function(e){return e.client===c&&((e.items||[]).some(function(i){return i.n!=='صورة الأوضة'})||e.done)}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id})[0]}
+  rb.onclick=function(){
+    var e=last(client());if(!e)return;
+    var its=(e.items||[]).filter(function(i){return i.n!=='صورة الأوضة'});
+    if(its.length)its.forEach(function(i){var c2={};for(var k in i)if(k!=='photo')c2[k]=i[k];c2.k=Date.now()+''+Math.floor(Math.random()*100000);cur.push(c2)});
+    else g('done').value=e.done+(e.amt?' '+e.amt:'');
+    renderItems();drawBook();
+    g('micmsg').textContent='جبت شغل '+fmt(parse(e.date))+'. راجعه ودوس «إضافة».';
+  };
+  function upd(){
+    var c=client();
+    rb.style.display=c&&last(c)?'':'none';
+    if(!c){g('pbal').innerHTML='';return}
+    var pl=parseLines(),w=sum2(cur)+sum2(pl.items)+(g('ip').value?num(g('ip').value):0)||num(g('amt').value);
+    var old=balOf(c),o=g('rold').value.trim();if(o!=='')old+=num(o)-(+olds[c]||0);
+    var add=w+num(g('rem').value)+(pl.rem||0),pd=num(g('pnow').value)+(pl.paid||0),left=Math.round((old+add-pd)*100)/100;
+    g('pbal').innerHTML=(old<0?'ليه '+n(-old):'سابق '+n(old))+' + شغل '+n(add)+(pd?' − مدفوع '+n(pd):'')+' = <b class="r">'+(left<0?'ليه عندك '+n(-left):'المتبقي '+n(left))+'</b>';
+  }
+  ['input','click','change'].forEach(function(v){document.addEventListener(v,function(){setTimeout(upd,40)})});
+  // ملخص الشهر
+  var box=document.createElement('div');box.className='card';box.id='mbox';
+  box.innerHTML='<label style="margin:0">ملخص الشهر</label><input type="month" id="mm"><div id="msum"></div><button type="button" class="mini" id="mcopy" style="width:100%;margin-top:8px;padding:10px">نسخ ملخص الشهر</button>';
+  var pg=g('pgB');pg.insertBefore(box,g('rslock'));
+  g('mm').value=iso(new Date()).slice(0,7);
+  var text='';
+  function month(){
+    var m=g('mm').value,work=0,got=0,disc=0,wage=0,debt=0,per={};
+    function P(c){return per[c]||(per[c]={w:0,p:0})}
+    entries.forEach(function(e){if(e.date.slice(0,7)===m){work+=+e.amt||0;P(e.client).w+=+e.amt||0}});
+    pays.forEach(function(p){if(p.date.slice(0,7)===m){if(p.k==='d')disc+=+p.amt||0;else{got+=+p.amt||0;P(p.client).p+=+p.amt||0}}});
+    Object.keys(wdata.days).forEach(function(d){if(d.slice(0,7)===m)Object.keys(wdata.days[d]).forEach(function(w){wage+=+wdata.days[d][w].m||0})});
+    var names={};clients.concat(entries.map(function(e){return e.client}),Object.keys(olds)).forEach(function(c){names[c]=1});
+    Object.keys(names).forEach(function(c){var b=balOf(c);if(b>0)debt+=b});
+    var rows=[['إجمالي الشغل',work],['التحصيل',got],['الخصومات',disc],['مصروف العمال',wage],['الصافي (التحصيل − المصروف)',got-wage],['المديونيات الحالية (كل العملاء)',debt]];
+    var list=Object.keys(per).sort(function(a,b){return per[b].w-per[a].w});
+    g('msum').innerHTML=rows.map(function(r){return '<div class="invt plain"><span>'+r[0]+'</span><b>'+n(r[1])+'</b></div>'}).join('')+(list.length?'<details><summary>تفصيل العملاء ('+list.length+')</summary>'+list.map(function(c){return '<div class="invt plain"><span>'+esc(c)+'</span><span>شغل '+n(per[c].w)+' · دفع '+n(per[c].p)+'</span></div>'}).join('')+'</details>':'');
+    text=['ملخص شهر '+m].concat(rows.map(function(r){return r[0]+': '+n(r[1])}),[''],list.map(function(c){return c+': شغل '+n(per[c].w)+' · دفع '+n(per[c].p)})).join('\n');
+  }
+  g('mm').onchange=month;
+  g('t2').addEventListener('click',month);
+  document.addEventListener('touchend',function(){setTimeout(function(){if(g('pgB').style.display!=='none')month()},60)});
+  g('mcopy').onclick=function(){month();var b=this;function ok(){b.textContent='اتنسخ ✓';setTimeout(function(){b.textContent='نسخ ملخص الشهر'},1500)}try{navigator.clipboard.writeText(text).then(ok,function(){fb(text,ok)})}catch(e){fb(text,ok)}};
+  month();
+  // نسخة كاملة بالصور
+  var bk=g('bk'),full=document.createElement('button'),lab=document.createElement('label'),f=document.createElement('input');
+  full.type='button';full.className='mini';full.id='bkfull';full.textContent='💾 حفظ نسخة كاملة بالصور (ملف)';full.style.cssText='width:100%;margin-top:8px;padding:10px';
+  lab.textContent='استرجاع من ملف';f.type='file';f.accept='.json,application/json';f.id='bkin';
+  bk.parentNode.insertBefore(full,bk.nextSibling);bk.parentNode.appendChild(lab);bk.parentNode.appendChild(f);
+  full.onclick=function(){
+    var ids={};entries.forEach(function(e){Object.keys(e.photos||{}).forEach(function(k){ids[e.photos[k]]=1});(e.items||[]).forEach(function(i){if(i.photo)ids[i.photo]=1})});
+    var list=Object.keys(ids),imgs={},miss=0;
+    Promise.all(list.map(function(id){return Promise.resolve(imgCache[id]||idbGet(id)).then(function(v){if(v)imgs[id]=v;else miss++}).catch(function(){miss++})})).then(function(){
+      var t=JSON.stringify({v:1,entries:entries,clients:clients,olds:olds,pays:pays,prices:prices,workers:wdata,phones:phones,payinfo:payinfo,reviewed:reviewed,images:imgs});
+      var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='weekly-backup-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();
+      bmsg('نزّلت الملف ('+Object.keys(imgs).length+' صورة'+(miss?'، و'+miss+' مش على الجهاز':'')+'). اتأكد إنه في التنزيلات.');
+    });
+  };
+  f.onchange=function(){
+    var file=f.files[0];if(!file)return;
+    file.text().then(function(t){
+      var d=JSON.parse(t),im=d.images||{};delete d.images;
+      Object.keys(im).forEach(function(id){imgCache[id]=im[id];idbPut(id,im[id]).catch(function(){})});
+      g('rs').value=JSON.stringify(d);g('rb').click();f.value='';
+    }).catch(function(){bmsg('الملف مش نسخة احتياطية صحيحة.')});
+  };
+})();
+</script>
 </body>
 </html>
