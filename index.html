@@ -650,7 +650,7 @@ document.getElementById('stcopy').onclick=function(){
 var cur=[];
 function sum2(l){return l.reduce(function(s,i){return s+(+i.p||0)},0)}
 function renderItems(){
-  document.getElementById('items').innerHTML=cur.map(function(it,i){return '<div class="iline"><button type="button" class="mini'+(it.room?' set':'')+'" data-loc="'+i+'">📍 '+esc(it.room||'المكان')+'</button><button type="button" class="chip" data-ri="'+i+'">'+esc(it.n)+(it.p?' — '+n(it.p):'')+' ✕</button></div>'}).join('');
+  document.getElementById('items').innerHTML=cur.map(function(it,i){return '<div class="iline"><button type="button" class="mini'+(it.room?' set':'')+'" data-loc="'+i+'">📍 '+esc(it.room||'المكان')+'</button><button type="button" class="chip" data-ri="'+i+'">'+esc(it.n)+(it.p?' — '+n(it.p):'')+' ✕</button><input class="oda" data-oda="'+i+'" value="'+esc(it.oda||'')+'" placeholder="🚪 اسم الأوضة (اختياري)" autocomplete="off"></div>'}).join('');
   var t=sum2(cur)+sum2(parseLines().items);
   document.getElementById('itot').innerHTML=t?'الإجمالي: <b class="a">'+n(t)+'</b>':'';
   document.getElementById('amt').value=t?t:'';
@@ -687,7 +687,7 @@ function itemLine(i,e,ix){
     return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><input data-en value="'+esc(i.n)+'" style="margin:0;flex:2"><input data-ep value="'+(i.p||'')+'" inputmode="decimal" style="margin:0;flex:1"><button type="button" class="mini" data-es="'+e.id+'|'+ix+'">✔</button><button type="button" class="mini" data-ec="1">✕</button></div>';
   }
   var pic=picsOf(i).map(function(id){return '<img data-im="'+id+'" data-view="'+id+'|'+(e?e.id:'')+'|@'+ix+'" style="height:90px;border-radius:8px;margin:4px 0 4px 4px;cursor:pointer;background:var(--line);display:inline-block">'}).join('');
-  return '<div style="margin:3px 0"><div style="display:flex;gap:6px;align-items:center"><span style="flex:1">• '+esc(i.n)+(i.p?' — <b>'+n(i.p)+'</b>':'')+'</span>'+(e?'<button type="button" class="mini" data-ph="'+e.id+'|@'+ix+'">📷</button><button type="button" class="mini" data-ei="'+e.id+'|'+ix+'">✏️</button><button type="button" class="mini" data-di="'+e.id+'|'+ix+'">'+(delIt===e.id+'|'+ix?'متأكد؟':'🗑')+'</button>':'')+'</div>'+pic+'</div>';
+  return '<div style="margin:3px 0"><div style="display:flex;gap:6px;align-items:center"><span style="flex:1">• '+(i.oda?'<span class="loc">🚪 '+esc(i.oda)+'</span> ':'')+esc(i.n)+(i.p?' — <b>'+n(i.p)+'</b>':'')+'</span>'+(e?'<button type="button" class="mini" data-ph="'+e.id+'|@'+ix+'">📷</button><button type="button" class="mini" data-ei="'+e.id+'|'+ix+'">✏️</button><button type="button" class="mini" data-di="'+e.id+'|'+ix+'">'+(delIt===e.id+'|'+ix?'متأكد؟':'🗑')+'</button>':'')+'</div>'+pic+'</div>';
 }
 function itemsHtml(items,e){
   if(!items||!items.length)return '';
@@ -700,6 +700,7 @@ function itemsHtml(items,e){
 }
 function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem,paid:b.paid}}
 document.getElementById('done').oninput=renderItems;
+document.getElementById('items').addEventListener('input',function(e){var o=e.target.dataset.oda;if(o!==undefined&&cur[+o]){var v=e.target.value.trim();if(v)cur[+o].oda=v;else delete cur[+o].oda}});
 function addItem(silent){
   var iN=document.getElementById('iname'),iP=document.getElementById('ip'),nm=iN.value.trim(),p=num(iP.value);
   if(!nm&&!p)return;
@@ -1058,13 +1059,13 @@ function clientView(nm){
       var addPh=function(t,id){if(id&&!dd0.ph.some(function(q){return q[1]===id}))dd0.ph.push([t,id])};
       (e.items||[]).forEach(function(i){picsOf(i).forEach(function(id){addPh(i.n==='صورة الأوضة'?(i.room||''):i.n,id)})});
       Object.keys(e.photos||{}).forEach(function(r){addPh(r,e.photos[r])});
-      (e.items||[]).forEach(function(i){if(i.n!=='صورة الأوضة')dd0.rows.push([i.n,i.p,i.photo,i.room,i.more])});
+      (e.items||[]).forEach(function(i){if(i.n!=='صورة الأوضة')dd0.rows.push([i.n,i.p,i.photo,[i.room?'📍 '+i.room:'',i.oda?'🚪 '+i.oda:''].filter(Boolean).join('  '),i.more])});
       if(!(e.items&&e.items.length)&&(e.done||e.amt))dd0.rows.push([String(e.done||'شغل'),e.amt]);
       var order=[],g={};
       (e.items||[]).forEach(function(i){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push(i)});
       order.forEach(function(r){
         var l=g[r],s=sum2(l);tot+=s;
-        h+='<div class="room">'+(r?'<div class="rm">📍 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){msg.push((r?r+': ':'')+i.n+(i.p?' = '+n(i.p):''));return '<tr><td>'+esc(i.n)+picsOf(i).map(function(id){return '<img data-im="'+id+'">'}).join('')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
+        h+='<div class="room">'+(r?'<div class="rm">📍 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){msg.push((r?r+': ':'')+i.n+(i.oda?' (أوضة '+i.oda+')':'')+(i.p?' = '+n(i.p):''));return '<tr><td>'+(i.oda?'<span class="loc">🚪 '+esc(i.oda)+'</span><br>':'')+esc(i.n)+picsOf(i).map(function(id){return '<img data-im="'+id+'">'}).join('')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
       });
       if(!(e.items&&e.items.length)&&(e.done||e.amt)){h+='<table><tr><td>'+esc(e.done||'شغل')+'</td>'+(showP?'<td class="pr">'+(e.amt?n(e.amt):'')+'</td>':'')+'</tr></table>';tot+=+e.amt||0;msg.push(String(e.done||'شغل')+(e.amt?' = '+n(e.amt):''))}
       h+=cvPhoto(e,'')+(showP&&dayT&&tot>t0?'<div class="invt"><span>إجمالي اليوم</span><b>'+n(tot-t0)+'</b></div>':'')+'</div>';
@@ -1117,12 +1118,12 @@ function drawD(){
   D.order.forEach(function(c){
     var x=D.g[c],ok=reviewed[d+' '+c]===x.sig;work+=x.work;paid+=x.paid;if(ok)done++;
     h+='<div class="card inv'+(ok?' okd':'')+'"><div class="invh">'+esc(c)+'</div><table>';
-    function row(key,name,price,loc){
-      if(dEdit===key)return '<tr><td colspan="3"><input class="en" value="'+esc(name)+'"><input class="ep" inputmode="decimal" value="'+(price||'')+'">'+(key.slice(-3)!=='|-1'?'<input class="el" placeholder="📍 مكان البند" value="'+esc(loc||'')+'">':'')+'<div class="ptools"><button type="button" class="mini" data-dsv="'+key+'">حفظ</button><button type="button" class="mini" data-dcx="1">إلغاء</button></div></td></tr>';
-      return '<tr><td>'+(loc?'<span class="loc">📍 '+esc(loc)+'</span><br>':'')+esc(name)+'</td><td class="pr">'+(price?n(price):'—')+'</td><td class="acts"><button type="button" class="mini" data-ded="'+key+'">✏️</button><button type="button" class="mini" data-ddl="'+key+'">'+(dDel===key?'متأكد؟':'🗑')+'</button></td></tr>';
+    function row(key,name,price,loc,oda){
+      if(dEdit===key)return '<tr><td colspan="3"><input class="en" value="'+esc(name)+'"><input class="ep" inputmode="decimal" value="'+(price||'')+'">'+(key.slice(-3)!=='|-1'?'<input class="el" placeholder="📍 مكان البند" value="'+esc(loc||'')+'"><input class="es" placeholder="🚪 اسم الأوضة" autocomplete="off" value="'+esc(oda||'')+'">':'')+'<div class="ptools"><button type="button" class="mini" data-dsv="'+key+'">حفظ</button><button type="button" class="mini" data-dcx="1">إلغاء</button></div></td></tr>';
+      return '<tr><td>'+(loc?'<span class="loc">📍 '+esc(loc)+'</span><br>':'')+(oda?'<span class="loc">🚪 '+esc(oda)+'</span><br>':'')+esc(name)+'</td><td class="pr">'+(price?n(price):'—')+'</td><td class="acts"><button type="button" class="mini" data-ded="'+key+'">✏️</button><button type="button" class="mini" data-ddl="'+key+'">'+(dDel===key?'متأكد؟':'🗑')+'</button></td></tr>';
     }
     x.es.forEach(function(e){
-      if(e.items&&e.items.length)e.items.forEach(function(i,ix){h+=row(e.id+'|'+ix,i.n,i.p,i.room)});
+      if(e.items&&e.items.length)e.items.forEach(function(i,ix){h+=row(e.id+'|'+ix,i.n,i.p,i.room,i.oda)});
       else h+=row(e.id+'|-1',e.done||'شغل',e.amt);
     });
     x.ps.forEach(function(p){h+='<tr class="pay"><td>'+(p.k==='d'?'خصم':'دفعة')+(p.note?' ('+esc(p.note)+')':'')+'</td><td class="pr">'+n(p.amt)+'</td><td></td></tr>'});
@@ -1137,7 +1138,7 @@ function drawD(){
 function dayText(){
   var d=document.getElementById('dd').value,D=dayData(d),l=['يومية '+DAYS[parse(d).getDay()]+' '+fmt(parse(d))],work=0,paid=0;
   D.order.forEach(function(c){var x=D.g[c];work+=x.work;paid+=x.paid;l.push('','• '+c);
-    x.es.forEach(function(e){if(e.items&&e.items.length)e.items.forEach(function(i){l.push((i.room?i.room+': ':'')+i.n+(i.p?' = '+n(i.p):''))});else l.push((e.done||'شغل')+(e.amt?' = '+n(e.amt):''))});
+    x.es.forEach(function(e){if(e.items&&e.items.length)e.items.forEach(function(i){l.push((i.room?i.room+': ':'')+i.n+(i.oda?' (أوضة '+i.oda+')':'')+(i.p?' = '+n(i.p):''))});else l.push((e.done||'شغل')+(e.amt?' = '+n(e.amt):''))});
     x.ps.forEach(function(p){l.push((p.k==='d'?'خصم: ':'دفعة: ')+n(p.amt))});
     l.push('الإجمالي: '+n(x.work));
   });
@@ -1153,7 +1154,7 @@ function stCanvas(o,withNum){
   function paint(draw){
     function box(a,b,w,h,col){if(draw){x.fillStyle=col;x.fillRect(a,b,w,h)}}
     function txt(t,a,b,sz,col,bold,al){font(sz,bold);if(draw){x.fillStyle=col;x.direction='rtl';x.textAlign=al||'right';x.fillText(t,a,b)}}
-    function tag(t,cx,top,center){font(26,true);var w=Math.min(x.measureText('📍 '+t).width+28,440),a=center?cx-w/2:cx-w;box(a,top,w,40,GD);box(a+2,top+2,w-4,36,'#faf3dc');if(draw){x.fillStyle=G;x.direction='rtl';x.textAlign='center';x.fillText('📍 '+t,a+w/2,top+29,w-16)}}
+    function tag(t,cx,top,center){font(26,true);var w=Math.min(x.measureText(t).width+28,465),a=center?cx-w/2:cx-w;box(a,top,w,40,GD);box(a+2,top+2,w-4,36,'#faf3dc');if(draw){x.fillStyle=G;x.direction='rtl';x.textAlign='center';x.fillText(t,a+w/2,top+29,w-16)}}
     var y=0;
     box(0,0,W,230,G);box(0,230,W,8,GD);
     if(draw){x.fillStyle=GD;x.beginPath();x.arc(120,100,46,0,7);x.fill();x.fillRect(98,148,44,14);x.fillRect(104,168,32,10)}
@@ -1664,7 +1665,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
       f=find(a.dsv);if(!f.e)return;
       var tr=b.closest('td'),nm=tr.querySelector('.en').value.trim(),pr=num(tr.querySelector('.ep').value);
       if(f.i<0){if(nm)f.e.done=nm;f.e.amt=pr}
-      else{var it=f.e.items[f.i];var el=tr.querySelector('.el');if(el){var lv=el.value.trim();if(lv)it.room=lv;else delete it.room}
+      else{var it=f.e.items[f.i];var el=tr.querySelector('.el');if(el){var lv=el.value.trim();if(lv)it.room=lv;else delete it.room}var es=tr.querySelector('.es');if(es){var sv=es.value.trim();if(sv)it.oda=sv;else delete it.oda}
         if(nm){it.n=it.room&&nm.indexOf(it.room+': ')===0?nm.slice(it.room.length+2):nm}it.p=pr;delete it.src;delete it.u;delete it.q;delete it.base;f.e.amt=sum2(f.e.items);learnPrices(f.e.client,[it])}
       save();dEdit=null;
     }
@@ -1790,7 +1791,7 @@ function balOf(c){return Math.round(((+olds[c]||0)+ledgerRows(c).reduce(function
   rb.onclick=function(){
     var e=last(client());if(!e)return;
     var its=(e.items||[]).filter(function(i){return i.n!=='صورة الأوضة'});
-    if(its.length)its.forEach(function(i){var c2={};for(var k in i)if(k!=='photo'&&k!=='more')c2[k]=i[k];c2.k=Date.now()+''+Math.floor(Math.random()*100000);cur.push(c2)});
+    if(its.length)its.forEach(function(i){var c2={};for(var k in i)if(k!=='photo'&&k!=='more'&&k!=='oda')c2[k]=i[k];c2.k=Date.now()+''+Math.floor(Math.random()*100000);cur.push(c2)});
     else g('done').value=e.done+(e.amt?' '+e.amt:'');
     renderItems();drawBook();
     g('micmsg').textContent='جبت شغل '+fmt(parse(e.date))+'. راجعه ودوس «إضافة».';
@@ -1931,5 +1932,6 @@ function balOf(c){return Math.round(((+olds[c]||0)+ledgerRows(c).reduce(function
 .thumbs img{height:64px;border-radius:8px;display:block}
 .thumbs button{position:absolute;top:-6px;inset-inline-end:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#c0392b;color:#fff;font-size:11px;padding:0}
 </style>
+<style>.iline{flex-wrap:wrap}.iline .oda{flex:1 1 100%;margin:0;padding:8px 10px;font-size:14px}</style>
 </body>
 </html>
