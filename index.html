@@ -220,7 +220,8 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
   <select id="str"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select>
   <label>شكل الكشف</label>
   <select id="stmode"><option value="l">بالرصيد (مدين / دائن)</option><option value="r">بالأوضة</option></select>
-  <label><input type="checkbox" id="stroom" style="width:auto;margin:0 0 0 6px"> إظهار إجمالي كل أوضة (لشكل «بالأوضة»)</label>
+  <label><input type="checkbox" id="stweek" style="width:auto;margin:0 0 0 6px"> إظهار سطر «شغل الأسبوع» للعميل</label>
+<label><input type="checkbox" id="stroom" style="width:auto;margin:0 0 0 6px"> إظهار إجمالي كل أوضة (لشكل «بالأوضة»)</label>
   <label><input type="checkbox" id="std" checked style="width:auto;margin:0 0 0 6px"> إظهار التواريخ</label>
   <label>حساب قديم على العميل (بيتحفظ لكل عميل)</label>
   <input id="stold" inputmode="decimal" placeholder="0">
@@ -805,7 +806,8 @@ stRender=function(){
 var stInitOld=stInit;
 stInit=function(){document.getElementById('pydate').value=iso(new Date());stInitOld()};
 document.getElementById('stc').onchange=function(){loadOld();stRender()};
-['str','std','stmode','stroom'].forEach(function(i){document.getElementById(i).onchange=function(){stRender()}});
+try{document.getElementById('stweek').checked=localStorage.getItem('stweek')==='1'}catch(e){}
+['str','std','stmode','stroom','stweek'].forEach(function(i){document.getElementById(i).onchange=function(){if(i==='stweek')try{localStorage.setItem('stweek',this.checked?'1':'')}catch(e){}stRender()}});
 document.getElementById('stold').oninput=function(){var c=document.getElementById('stc').value,v=num(this.value);if(v)olds[c]=v;else delete olds[c];saveO();stRender()};
 document.getElementById('pydate').value=iso(new Date());
 document.getElementById('pyadd').onclick=function(){
@@ -1078,7 +1080,7 @@ function clientView(nm){
     var prior=Math.round((bal-tot+paid+dsc)*100)/100;
     days.forEach(function(x){x.total=x.rows.reduce(function(a,r){return a+(+r[1]||0)},0)});
     var pl='رصيد سابق';
-    var lines=[[pl,prior],['شغل '+(rg==='w'?'الأسبوع':'الفترة'),tot],['الإجمالي',prior&&tot?Math.round((prior+tot)*100)/100:0],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
+    var lines=[[pl,prior],['شغل '+(rg==='w'?'الأسبوع':'الفترة'),document.getElementById('stweek').checked?tot:0],['الإجمالي',prior&&tot?Math.round((prior+tot)*100)/100:0],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
     doc={nm:nm,showP:showP,dayT:dayT,days:days,lines:lines,bal:bal,
       period:rg==='w'?'أسبوع '+fmt(weekStart(0))+' – '+fmt(new Date()):rg==='m'?'آخر 30 يوم':'كل الفترة',
       pays:pays.filter(function(p){return p.client===nm&&(!from||p.date>=from)}).sort(function(a,b){return a.date<b.date?-1:1})};
