@@ -330,7 +330,7 @@ function rowHtml(e,hideDate){
     (e.done?'<p class="ok">✔ '+esc(e.done)+'</p>':'')+
     (e.todo?'<p class="wt">⏳ '+esc(e.todo)+'</p>':'')+itemsHtml(e.items,e)+money+
     photoHtml(e,'')+'<div class="acts"><button type="button" class="mini" data-ph="'+e.id+'|">📷 صورة</button>'+(e.todo?'<button type="button" class="mini" data-fin="'+e.id+'">تم ✓</button>':'')+
-    '<button type="button" class="mini" data-del="'+e.id+'">'+(pend==e.id?'متأكد؟ احذف':'حذف')+'</button></div></div>';
+    ((e.items||[]).some(function(i){return i.n!=='صورة الأوضة'})?'<button type="button" class="mini" data-oall="'+e.id+'">🚪 اسم الأوضة</button>':'')+'<button type="button" class="mini" data-del="'+e.id+'">'+(pend==e.id?'متأكد؟ احذف':'حذف')+'</button></div></div>';
 }
 function render(){
   renderDays();
@@ -1933,5 +1933,23 @@ function balOf(c){return Math.round(((+olds[c]||0)+ledgerRows(c).reduce(function
 .thumbs button{position:absolute;top:-6px;inset-inline-end:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#c0392b;color:#fff;font-size:11px;padding:0}
 </style>
 <style>.iline{flex-wrap:wrap}.iline .oda{flex:1 1 100%;margin:0;padding:8px 10px;font-size:14px}</style>
+<script>
+document.getElementById('list').addEventListener('click',function(ev){
+  var b=ev.target.closest('[data-oall]');if(!b)return;
+  var e=entries.filter(function(y){return String(y.id)===b.dataset.oall})[0];if(!e)return;
+  var o=document.createElement('div');o.className='ovl';
+  o.innerHTML='<div class="card sheet"><div class="cl">'+esc(e.client)+' — '+fmt(parse(e.date))+'</div><input class="on" autocomplete="off" placeholder="🚪 اسم الأوضة"><div class="sum">علّم على الأصناف اللي في الأوضة دي:</div>'+e.items.map(function(i,ix){return i.n==='صورة الأوضة'?'':'<label class="pl"><input type="checkbox" value="'+ix+'"'+(i.oda?'':' checked')+'> <span>'+esc(i.n)+(i.p?' — '+n(i.p):'')+(i.oda?' <span class="loc">🚪 '+esc(i.oda)+'</span>':'')+'</span></label>'}).join('')+'<button type="button" class="btn ok">حفظ الاسم</button><button type="button" class="mini no" style="width:100%;margin-top:8px">إلغاء</button><div class="sum er"></div></div>';
+  document.body.appendChild(o);
+  o.querySelector('.no').onclick=function(){o.remove()};
+  o.querySelector('.ok').onclick=function(){
+    var v=o.querySelector('.on').value.trim(),c=o.querySelectorAll('input[type=checkbox]:checked');
+    if(!c.length){o.querySelector('.er').textContent='علّم على صنف واحد على الأقل';return}
+    if(!v&&!Array.prototype.some.call(c,function(x){return e.items[+x.value].oda})){o.querySelector('.er').textContent='اكتب اسم الأوضة الأول';return}
+    var t=entries.filter(function(y){return y.id===e.id})[0];if(!t){o.remove();return}
+    Array.prototype.forEach.call(c,function(x){var it=t.items[+x.value];if(!it)return;if(v)it.oda=v;else delete it.oda});
+    save();o.remove();render();
+  };
+});
+</script>
 </body>
 </html>
