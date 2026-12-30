@@ -113,6 +113,8 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
 .rv{width:calc(100% - 16px);margin:8px}
 .okd .rv{color:var(--ok);font-weight:700}
 .miss{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.loc{display:inline-block;border:1px solid var(--pri);color:var(--pri);background:var(--chip);border-radius:8px;padding:0 6px;font-size:12px;font-weight:700}
+#places{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#places .mini.on{border-color:var(--pri);color:var(--pri);font-weight:700}
 </style>
 </head>
 <body>
@@ -139,7 +141,7 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
   <div class="sum" id="itot" style="margin-top:6px"></div>
   <div id="rph"></div>
   <div id="iph"></div>
-  <div class="roomrow"><input id="iroom" placeholder="الأوضة (اختياري)">
+  <div class="roomrow"><input id="iroom" placeholder="📍 مكان الشغل (مثلًا: العمارة السودة)">
   <div style="display:flex;gap:8px;align-items:center"><button type="button" class="mini" id="phb">📷 صورة الأوضة</button><img id="phv" style="height:44px;border-radius:6px;display:none"><span class="sum" id="phs"></span></div></div>
   <input type="file" id="phf" accept="image/*" style="display:none">
   <input type="file" id="phf2" accept="image/*" style="display:none">
@@ -372,7 +374,7 @@ document.getElementById('add').onclick=function(){
   }
   dupArm='';
   addItem(true);
-  var pl=parseLines(),paid=num(document.getElementById('pnow').value)+(pl.paid||0);if(pl.items.length||pl.paid){cur=cur.concat(pl.items);d=pl.rest.join('\n')}
+  var pl=parseLines(),plc=document.getElementById('iroom').value.trim();pl.items.forEach(function(i){if(!i.room&&plc)i.room=plc});var paid=num(document.getElementById('pnow').value)+(pl.paid||0);if(pl.items.length||pl.paid){cur=cur.concat(pl.items);d=pl.rest.join('\n')}
   var a=cur.length?sum2(cur):num(document.getElementById('amt').value),r=num(document.getElementById('rem').value)+(pl.rem||0);
   var noWork=!d&&!t&&!a&&!r&&!cur.length&&!pendPhoto&&!Object.keys(pendPhotos).length;
   if(!c||(noWork&&!paid))return;
@@ -646,7 +648,7 @@ document.getElementById('stcopy').onclick=function(){
 var cur=[];
 function sum2(l){return l.reduce(function(s,i){return s+(+i.p||0)},0)}
 function renderItems(){
-  document.getElementById('items').innerHTML=cur.map(function(it,i){return '<button type="button" class="chip" data-ri="'+i+'" style="margin:4px 0 0 4px">'+(it.room?esc(it.room)+': ':'')+esc(it.n)+(it.p?' — '+n(it.p):'')+' ✕</button>'}).join('');
+  document.getElementById('items').innerHTML=cur.map(function(it,i){return '<button type="button" class="chip" data-ri="'+i+'" style="margin:4px 0 0 4px">'+(it.room?'<span class="loc">📍 '+esc(it.room)+'</span> ':'')+esc(it.n)+(it.p?' — '+n(it.p):'')+' ✕</button>'}).join('');
   var t=sum2(cur)+sum2(parseLines().items);
   document.getElementById('itot').innerHTML=t?'الإجمالي: <b class="a">'+n(t)+'</b>':'';
   document.getElementById('amt').value=t?t:'';
@@ -691,7 +693,7 @@ function itemsHtml(items,e){
   items.forEach(function(i,ix){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push({i:i,ix:ix})});
   return order.map(function(r){
     var l=g[r],tot=l.reduce(function(s,o){return s+(+o.i.p||0)},0);
-    return '<div style="margin-top:6px">'+(r?'<div class="rm">🚪 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+l.map(function(o){return itemLine(o.i,e,o.ix)}).join('')+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(tot)+'</b></div>':'')+'</div>';
+    return '<div style="margin-top:6px">'+(r?'<div class="rm">📍 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+l.map(function(o){return itemLine(o.i,e,o.ix)}).join('')+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(tot)+'</b></div>':'')+'</div>';
   }).join('');
 }
 function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem,paid:b.paid}}
@@ -1051,13 +1053,13 @@ function clientView(nm){
       var addPh=function(t,id){if(id&&!dd0.ph.some(function(q){return q[1]===id}))dd0.ph.push([t,id])};
       (e.items||[]).forEach(function(i){addPh(i.n==='صورة الأوضة'?(i.room||''):i.n,i.photo)});
       Object.keys(e.photos||{}).forEach(function(r){addPh(r,e.photos[r])});
-      (e.items||[]).forEach(function(i){if(i.n!=='صورة الأوضة')dd0.rows.push([(i.room?i.room+': ':'')+i.n,i.p,i.photo])});
+      (e.items||[]).forEach(function(i){if(i.n!=='صورة الأوضة')dd0.rows.push([i.n,i.p,i.photo,i.room])});
       if(!(e.items&&e.items.length)&&(e.done||e.amt))dd0.rows.push([String(e.done||'شغل'),e.amt]);
       var order=[],g={};
       (e.items||[]).forEach(function(i){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push(i)});
       order.forEach(function(r){
         var l=g[r],s=sum2(l);tot+=s;
-        h+='<div class="room">'+(r?'<div class="rm">🚪 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){msg.push((r?r+': ':'')+i.n+(i.p?' = '+n(i.p):''));return '<tr><td>'+esc(i.n)+(i.photo?'<img data-im="'+i.photo+'">':'')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
+        h+='<div class="room">'+(r?'<div class="rm">📍 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){msg.push((r?r+': ':'')+i.n+(i.p?' = '+n(i.p):''));return '<tr><td>'+esc(i.n)+(i.photo?'<img data-im="'+i.photo+'">':'')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
       });
       if(!(e.items&&e.items.length)&&(e.done||e.amt)){h+='<table><tr><td>'+esc(e.done||'شغل')+'</td>'+(showP?'<td class="pr">'+(e.amt?n(e.amt):'')+'</td>':'')+'</tr></table>';tot+=+e.amt||0;msg.push(String(e.done||'شغل')+(e.amt?' = '+n(e.amt):''))}
       h+=cvPhoto(e,'')+(showP&&dayT&&tot>t0?'<div class="invt"><span>إجمالي اليوم</span><b>'+n(tot-t0)+'</b></div>':'')+'</div>';
@@ -1110,12 +1112,12 @@ function drawD(){
   D.order.forEach(function(c){
     var x=D.g[c],ok=reviewed[d+' '+c]===x.sig;work+=x.work;paid+=x.paid;if(ok)done++;
     h+='<div class="card inv'+(ok?' okd':'')+'"><div class="invh">'+esc(c)+'</div><table>';
-    function row(key,name,price){
+    function row(key,name,price,loc){
       if(dEdit===key)return '<tr><td colspan="3"><input class="en" value="'+esc(name)+'"><input class="ep" inputmode="decimal" value="'+(price||'')+'"><div class="ptools"><button type="button" class="mini" data-dsv="'+key+'">حفظ</button><button type="button" class="mini" data-dcx="1">إلغاء</button></div></td></tr>';
-      return '<tr><td>'+esc(name)+'</td><td class="pr">'+(price?n(price):'—')+'</td><td class="acts"><button type="button" class="mini" data-ded="'+key+'">✏️</button><button type="button" class="mini" data-ddl="'+key+'">'+(dDel===key?'متأكد؟':'🗑')+'</button></td></tr>';
+      return '<tr><td>'+(loc?'<span class="loc">📍 '+esc(loc)+'</span><br>':'')+esc(name)+'</td><td class="pr">'+(price?n(price):'—')+'</td><td class="acts"><button type="button" class="mini" data-ded="'+key+'">✏️</button><button type="button" class="mini" data-ddl="'+key+'">'+(dDel===key?'متأكد؟':'🗑')+'</button></td></tr>';
     }
     x.es.forEach(function(e){
-      if(e.items&&e.items.length)e.items.forEach(function(i,ix){h+=row(e.id+'|'+ix,(i.room?i.room+': ':'')+i.n,i.p)});
+      if(e.items&&e.items.length)e.items.forEach(function(i,ix){h+=row(e.id+'|'+ix,i.n,i.p,i.room)});
       else h+=row(e.id+'|-1',e.done||'شغل',e.amt);
     });
     x.ps.forEach(function(p){h+='<tr class="pay"><td>'+(p.k==='d'?'خصم':'دفعة')+(p.note?' ('+esc(p.note)+')':'')+'</td><td class="pr">'+n(p.amt)+'</td><td></td></tr>'});
@@ -1146,6 +1148,7 @@ function stCanvas(o,withNum){
   function paint(draw){
     function box(a,b,w,h,col){if(draw){x.fillStyle=col;x.fillRect(a,b,w,h)}}
     function txt(t,a,b,sz,col,bold,al){font(sz,bold);if(draw){x.fillStyle=col;x.direction='rtl';x.textAlign=al||'right';x.fillText(t,a,b)}}
+    function tag(t,cx,top,center){font(26,true);var w=Math.min(x.measureText('📍 '+t).width+28,440),a=center?cx-w/2:cx-w;box(a,top,w,40,GD);box(a+2,top+2,w-4,36,'#faf3dc');if(draw){x.fillStyle=G;x.direction='rtl';x.textAlign='center';x.fillText('📍 '+t,a+w/2,top+29,w-16)}}
     var y=0;
     box(0,0,W,230,G);box(0,230,W,8,GD);
     if(draw){x.fillStyle=GD;x.beginPath();x.arc(120,100,46,0,7);x.fill();x.fillRect(98,148,44,14);x.fillRect(104,168,32,10)}
@@ -1163,19 +1166,32 @@ function stCanvas(o,withNum){
     y+=30;
     o.days.forEach(function(dy){
       box(50,y,W-100,62,G);txt(dy.day,W-70,y+43,32,'#ffffff',true);y+=62;
-      var used={};
-      dy.rows.forEach(function(r,k){
-        var im=o.img&&r[2]&&o.img[r[2]];if(im)used[r[2]]=1;
-        var T=220,tx=im?W-70-T-24:W-70;
-        font(32);var ls=wrap(r[0],im?(o.showP?520:700):(o.showP?700:920)),h=28+ls.length*46;
-        if(im)h=Math.max(h,T+24);
-        box(50,y,W-100,h,k%2?SOFT:'#ffffff');box(50,y+h-2,W-100,2,LN);
-        if(im&&draw){var m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,W-62-T,y+12,T,T)}
-        var ty=im?y+(h-ls.length*46)/2+34:y+48;
-        ls.forEach(function(t,j){txt(t,tx,ty+j*46,32,INK)});
-        if(o.showP&&r[1])txt(n(r[1]),70,ty,36,INK,true,'left');
+      var used={},cards=[],k0=0;
+      dy.rows.forEach(function(r){
+        var im=o.img&&r[2]&&o.img[r[2]];
+        if(im){used[r[2]]=1;cards.push([r,im]);return}
+        font(32);var ls=wrap(r[0],o.showP?700:920),lh=r[3]?46:0,h=28+lh+ls.length*46;
+        box(50,y,W-100,h,k0++%2?SOFT:'#ffffff');box(50,y+h-2,W-100,2,LN);
+        if(r[3])tag(r[3],W-70,y+12);
+        ls.forEach(function(t,j){txt(t,W-70,y+48+lh+j*46,32,INK)});
+        if(o.showP&&r[1])txt(n(r[1]),70,y+48+lh,36,INK,true,'left');
         y+=h;
       });
+      for(var c0=0;c0<cards.length;c0+=2){
+        var pair=cards.slice(c0,c0+2),cw=pair.length===2?483:980,ih=pair.length===2?600:700;
+        font(30);var names=pair.map(function(q){return wrap(q[0][0],cw-40)});
+        var lh2=pair.some(function(q){return q[0][3]})?46:0,ch=ih+lh2+Math.max.apply(null,names.map(function(l){return l.length}))*42+(o.showP?64:0)+28;
+        y+=16;
+        pair.forEach(function(q,j){
+          var bx=pair.length===2?(j?50:547):50,im=q[1],k=Math.min(cw/im.width,ih/im.height),iw=im.width*k,hh=im.height*k;
+          box(bx,y,cw,ch,LN);box(bx+2,y+2,cw-4,ch-4,'#ffffff');box(bx+2,y+2,cw-4,ih,SOFT);
+          if(draw)x.drawImage(im,bx+(cw-iw)/2,y+2+(ih-hh)/2,iw,hh);
+          if(q[0][3])tag(q[0][3],bx+cw/2,y+ih+12,true);
+          names[j].forEach(function(t,m){txt(t,bx+cw/2,y+ih+lh2+44+m*42,30,INK,false,'center')});
+          if(o.showP&&q[0][1])txt(n(q[0][1]),bx+cw/2,y+ch-22,42,G,true,'center');
+        });
+        y+=ch;
+      }
       var ph=(o.img?dy.ph:[]).filter(function(q){return o.img[q[1]]&&!used[q[1]]});
       for(var a=0;a<ph.length;a+=2){
         y+=16;
@@ -1814,6 +1830,22 @@ function balOf(c){return Math.round(((+olds[c]||0)+ledgerRows(c).reduce(function
       g('rs').value=JSON.stringify(d);g('rb').click();f.value='';
     }).catch(function(){bmsg('الملف مش نسخة احتياطية صحيحة.')});
   };
+})();
+</script>
+<script>
+(function(){
+  function g(i){return document.getElementById(i)}
+  var row=g('iroom').parentNode,book=g('pbk'),box=document.createElement('div');box.id='places';
+  book.parentNode.insertBefore(row,book);book.parentNode.insertBefore(box,book);
+  var last='';
+  function draw(){
+    var c=g('client').value.trim(),cur1=g('iroom').value.trim(),seen=[];
+    entries.slice().sort(function(a,b){return b.id-a.id}).forEach(function(e){if(e.client===c)(e.items||[]).forEach(function(i){if(i.room&&seen.indexOf(i.room)<0&&seen.length<6)seen.push(i.room)})});
+    var h=seen.map(function(r){return '<button type="button" class="mini'+(r===cur1?' on':'')+'" data-pl="'+esc(r)+'">📍 '+esc(r)+'</button>'}).join('');
+    if(h!==last){box.innerHTML=h;last=h}
+  }
+  box.onclick=function(ev){var b=ev.target.closest('[data-pl]');if(!b)return;var v=b.dataset.pl;g('iroom').value=g('iroom').value.trim()===v?'':v;g('iroom').dispatchEvent(new Event('input',{bubbles:true}));draw()};
+  ['input','click','change'].forEach(function(v){document.addEventListener(v,function(){setTimeout(draw,50)})});
 })();
 </script>
 </body>
