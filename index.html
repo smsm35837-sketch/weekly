@@ -220,8 +220,7 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
   <select id="str"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select>
   <label>شكل الكشف</label>
   <select id="stmode"><option value="l">بالرصيد (مدين / دائن)</option><option value="r">بالأوضة</option></select>
-  <label><input type="checkbox" id="stweek" style="width:auto;margin:0 0 0 6px"> إظهار سطر «شغل الأسبوع» للعميل</label>
-<label><input type="checkbox" id="stroom" style="width:auto;margin:0 0 0 6px"> إظهار إجمالي كل أوضة (لشكل «بالأوضة»)</label>
+  <label><input type="checkbox" id="stroom" style="width:auto;margin:0 0 0 6px"> إظهار إجمالي كل أوضة (لشكل «بالأوضة»)</label>
   <label><input type="checkbox" id="std" checked style="width:auto;margin:0 0 0 6px"> إظهار التواريخ</label>
   <label>حساب قديم على العميل (بيتحفظ لكل عميل)</label>
   <input id="stold" inputmode="decimal" placeholder="0">
@@ -806,8 +805,7 @@ stRender=function(){
 var stInitOld=stInit;
 stInit=function(){document.getElementById('pydate').value=iso(new Date());stInitOld()};
 document.getElementById('stc').onchange=function(){loadOld();stRender()};
-try{document.getElementById('stweek').checked=localStorage.getItem('stweek')==='1'}catch(e){}
-['str','std','stmode','stroom','stweek'].forEach(function(i){document.getElementById(i).onchange=function(){if(i==='stweek')try{localStorage.setItem('stweek',this.checked?'1':'')}catch(e){}stRender()}});
+['str','std','stmode','stroom'].forEach(function(i){document.getElementById(i).onchange=function(){stRender()}});
 document.getElementById('stold').oninput=function(){var c=document.getElementById('stc').value,v=num(this.value);if(v)olds[c]=v;else delete olds[c];saveO();stRender()};
 document.getElementById('pydate').value=iso(new Date());
 document.getElementById('pyadd').onclick=function(){
@@ -1011,7 +1009,7 @@ function cvPhoto(e,r){
 function clientView(nm){
   var d=document.createElement('div');
   d.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;background:var(--bg);color:var(--tx);z-index:90;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 28px);box-sizing:border-box';
-  d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvdt" style="width:auto;margin:0 0 0 6px">إجمالي اليوم</label></div><div class="card"><label style="margin:0">رقم واتساب العميل</label><input id="cvph" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button type="button" class="btn wa" id="cvwa">📲 مراجعة وإرسال الحساب</button><div class="sum" id="cvmsg"></div></div><div class="card"><label style="margin:0">حساب قديم (قبل أول شغل متسجّل)</label><input id="cvold" inputmode="decimal" placeholder="0"></div><button type="button" class="btn wa" id="cvimg">🖼️ صورة الكشف</button><div id="cvb"></div><button type="button" class="btn" id="cvcopy">نسخ الكشف</button><div class="card"><label style="margin:0">دفعة من العميل</label><input id="cva" inputmode="decimal" placeholder="المبلغ"><input type="date" id="cvd"><input id="cvn" placeholder="ملاحظة (اختياري)"><button type="button" class="btn" data-pay="">تسجيل الدفعة</button><button type="button" class="mini" data-pay="d" style="width:100%;margin-top:8px;padding:10px">تسجيل كخصم</button><div id="cvpl"></div></div></div>';
+  d.innerHTML='<div style="max-width:640px;margin:0 auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="margin:0">'+esc(nm)+'</h1><button type="button" class="mini" id="cvx">✕ رجوع</button></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0"><select id="cvr" style="margin:0;flex:1 1 100%"><option value="w">الأسبوع ده</option><option value="m">آخر 30 يوم</option><option value="a">كل الفترة</option></select><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvp" checked style="width:auto;margin:0 0 0 6px">الأسعار</label><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvdt" style="width:auto;margin:0 0 0 6px">إجمالي اليوم</label><label style="margin:0;white-space:nowrap;color:var(--tx);font-size:14px"><input type="checkbox" id="cvw" style="width:auto;margin:0 0 0 6px">شغل الأسبوع</label></div><div class="card"><label style="margin:0">رقم واتساب العميل</label><input id="cvph" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button type="button" class="btn wa" id="cvwa">📲 مراجعة وإرسال الحساب</button><div class="sum" id="cvmsg"></div></div><div class="card"><label style="margin:0">حساب قديم (قبل أول شغل متسجّل)</label><input id="cvold" inputmode="decimal" placeholder="0"></div><button type="button" class="btn wa" id="cvimg">🖼️ صورة الكشف</button><div id="cvb"></div><button type="button" class="btn" id="cvcopy">نسخ الكشف</button><div class="card"><label style="margin:0">دفعة من العميل</label><input id="cva" inputmode="decimal" placeholder="المبلغ"><input type="date" id="cvd"><input id="cvn" placeholder="ملاحظة (اختياري)"><button type="button" class="btn" data-pay="">تسجيل الدفعة</button><button type="button" class="mini" data-pay="d" style="width:100%;margin-top:8px;padding:10px">تسجيل كخصم</button><div id="cvpl"></div></div></div>';
   document.body.appendChild(d);
   var waText='';
   d.querySelector('#cvph').value=phones[nm]||'';
@@ -1080,7 +1078,7 @@ function clientView(nm){
     var prior=Math.round((bal-tot+paid+dsc)*100)/100;
     days.forEach(function(x){x.total=x.rows.reduce(function(a,r){return a+(+r[1]||0)},0)});
     var pl='رصيد سابق';
-    var lines=[[pl,prior],['شغل '+(rg==='w'?'الأسبوع':'الفترة'),document.getElementById('stweek').checked?tot:0],['الإجمالي',prior&&tot?Math.round((prior+tot)*100)/100:0],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
+    var lines=[[pl,prior],['شغل '+(rg==='w'?'الأسبوع':'الفترة'),d.querySelector('#cvw').checked?tot:0],['الإجمالي',prior&&tot?Math.round((prior+tot)*100)/100:0],['المدفوع',paid],['خصم',dsc]].filter(function(x){return x[1]});
     doc={nm:nm,showP:showP,dayT:dayT,days:days,lines:lines,bal:bal,
       period:rg==='w'?'أسبوع '+fmt(weekStart(0))+' – '+fmt(new Date()):rg==='m'?'آخر 30 يوم':'كل الفترة',
       pays:pays.filter(function(p){return p.client===nm&&(!from||p.date>=from)}).sort(function(a,b){return a.date<b.date?-1:1})};
@@ -1093,6 +1091,8 @@ function clientView(nm){
   d.querySelector('#cvr').onchange=draw;
   d.querySelector('#cvp').onchange=draw;
   d.querySelector('#cvdt').onchange=draw;
+  var cw=d.querySelector('#cvw');try{cw.checked=localStorage.getItem('stweek')==='1'}catch(e){}
+  cw.onchange=function(){try{localStorage.setItem('stweek',cw.checked?'1':'')}catch(e){}draw()};
   var doc=null;
   d.querySelector('#cvimg').onclick=function(){draw();stImage(doc)};
   d.querySelector('#cvx').onclick=function(){d.remove()};
