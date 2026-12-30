@@ -687,15 +687,17 @@ function itemLine(i,e,ix){
     return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><input data-en value="'+esc(i.n)+'" style="margin:0;flex:2"><input data-ep value="'+(i.p||'')+'" inputmode="decimal" style="margin:0;flex:1"><button type="button" class="mini" data-es="'+e.id+'|'+ix+'">✔</button><button type="button" class="mini" data-ec="1">✕</button></div>';
   }
   var pic=picsOf(i).map(function(id){return '<img data-im="'+id+'" data-view="'+id+'|'+(e?e.id:'')+'|@'+ix+'" style="height:90px;border-radius:8px;margin:4px 0 4px 4px;cursor:pointer;background:var(--line);display:inline-block">'}).join('');
-  return '<div style="margin:3px 0"><div style="display:flex;gap:6px;align-items:center"><span style="flex:1">• '+(i.oda?'<span class="loc">🚪 '+esc(i.oda)+'</span> ':'')+esc(i.n)+(i.p?' — <b>'+n(i.p)+'</b>':'')+'</span>'+(e?'<button type="button" class="mini" data-ph="'+e.id+'|@'+ix+'">📷</button><button type="button" class="mini" data-ei="'+e.id+'|'+ix+'">✏️</button><button type="button" class="mini" data-di="'+e.id+'|'+ix+'">'+(delIt===e.id+'|'+ix?'متأكد؟':'🗑')+'</button>':'')+'</div>'+pic+'</div>';
+  return '<div style="margin:3px 0"><div style="display:flex;gap:6px;align-items:center"><span style="flex:1">• '+esc(i.n)+(i.p?' — <b>'+n(i.p)+'</b>':'')+'</span>'+(e?'<button type="button" class="mini" data-ph="'+e.id+'|@'+ix+'">📷</button><button type="button" class="mini" data-ei="'+e.id+'|'+ix+'">✏️</button><button type="button" class="mini" data-di="'+e.id+'|'+ix+'">'+(delIt===e.id+'|'+ix?'متأكد؟':'🗑')+'</button>':'')+'</div>'+pic+'</div>';
 }
+function byOda(l,key){var o=[''],g={'':[]};l.forEach(function(x){var k=key(x)||'';if(!g[k]){g[k]=[];o.push(k)}g[k].push(x)});return o.filter(function(k){return g[k].length}).map(function(k){return {name:k,list:g[k]}})}
+function odaHead(t){return t?'<div style="margin:10px 0 4px"><span class="loc" style="font-size:16px;font-weight:700">🚪 '+esc(t)+'</span></div>':''}
 function itemsHtml(items,e){
   if(!items||!items.length)return '';
   var order=[],g={};
   items.forEach(function(i,ix){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push({i:i,ix:ix})});
   return order.map(function(r){
     var l=g[r],tot=l.reduce(function(s,o){return s+(+o.i.p||0)},0);
-    return '<div style="margin-top:6px">'+(r?'<div class="rm">📍 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+l.map(function(o){return itemLine(o.i,e,o.ix)}).join('')+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(tot)+'</b></div>':'')+'</div>';
+    return '<div style="margin-top:6px">'+(r?'<div class="rm">📍 '+esc(r)+(e?' <button type="button" class="mini" data-ph="'+e.id+'|'+esc(r)+'">📷</button>':'')+'</div>'+photoHtml(e,r):'')+byOda(l,function(o){return o.i.oda}).map(function(q){return odaHead(q.name)+q.list.map(function(o){return itemLine(o.i,e,o.ix)}).join('')}).join('')+(r?'<div class="sum" style="font-weight:700;margin-top:2px">إجمالي '+esc(r)+': <b class="a">'+n(tot)+'</b></div>':'')+'</div>';
   }).join('');
 }
 function parseLines(){var b=parseBlock(document.getElementById('done').value.split('\n'),getBook(document.getElementById('client').value.trim()));return {items:b.items,rest:b.rest,rem:b.rem,paid:b.paid}}
@@ -1065,7 +1067,7 @@ function clientView(nm){
       (e.items||[]).forEach(function(i){var r=i.room||'';if(!g[r]){g[r]=[];order.push(r)}g[r].push(i)});
       order.forEach(function(r){
         var l=g[r],s=sum2(l);tot+=s;
-        h+='<div class="room">'+(r?'<div class="rm">📍 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+l.filter(function(i){return i.n!=='صورة الأوضة'}).map(function(i){msg.push((r?r+': ':'')+i.n+(i.oda?' (أوضة '+i.oda+')':'')+(i.p?' = '+n(i.p):''));return '<tr><td>'+(i.oda?'<span class="loc">🚪 '+esc(i.oda)+'</span><br>':'')+esc(i.n)+picsOf(i).map(function(id){return '<img data-im="'+id+'">'}).join('')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')+'</table></div>';
+        h+='<div class="room">'+(r?'<div class="rm">📍 '+esc(r)+'</div>':'')+cvPhoto(e,r)+'<table>'+byOda(l.filter(function(i){return i.n!=='صورة الأوضة'}),function(i){return i.oda}).map(function(q){if(q.name)msg.push('🚪 '+q.name);return (q.name?'<tr><td colspan="2"><span class="loc">🚪 '+esc(q.name)+'</span></td></tr>':'')+q.list.map(function(i){msg.push((r?r+': ':'')+i.n+(i.p?' = '+n(i.p):''));return '<tr><td>'+esc(i.n)+picsOf(i).map(function(id){return '<img data-im="'+id+'">'}).join('')+'</td>'+(showP?'<td class="pr">'+(i.p?n(i.p):'')+'</td>':'')+'</tr>'}).join('')}).join('')+'</table></div>';
       });
       if(!(e.items&&e.items.length)&&(e.done||e.amt)){h+='<table><tr><td>'+esc(e.done||'شغل')+'</td>'+(showP?'<td class="pr">'+(e.amt?n(e.amt):'')+'</td>':'')+'</tr></table>';tot+=+e.amt||0;msg.push(String(e.done||'شغل')+(e.amt?' = '+n(e.amt):''))}
       h+=cvPhoto(e,'')+(showP&&dayT&&tot>t0?'<div class="invt"><span>إجمالي اليوم</span><b>'+n(tot-t0)+'</b></div>':'')+'</div>';
@@ -1172,8 +1174,11 @@ function stCanvas(o,withNum){
     y+=30;
     o.days.forEach(function(dy){
       box(50,y,W-100,62,G);txt(dy.day,W-70,y+43,32,'#ffffff',true);y+=62;
-      var used={},cards=[],multi=[],k0=0;
-      dy.rows.forEach(function(r){
+      var used={};
+      byOda(dy.rows,function(r){return r[3]}).forEach(function(grp){
+      if(grp.name){box(50,y,W-100,58,'#faf3dc');box(50,y+56,W-100,2,GD);txt(grp.name,W-70,y+40,30,G,true);y+=58}
+      var cards=[],multi=[],k0=0;
+      grp.list.forEach(function(r0){var r=r0.slice();r[3]='';
         var ids=(r[2]?[r[2]]:[]).concat(r[4]||[]),ims=o.img?ids.filter(function(q){used[q]=1;return o.img[q]}).map(function(q){return o.img[q]}):[];
         if(ims.length>1){multi.push([r,ims]);return}
         if(ims.length){cards.push([r,ims[0]]);return}
@@ -1212,6 +1217,7 @@ function stCanvas(o,withNum){
         ls.forEach(function(t,m){txt(t,W/2,ty+lh3+32+m*42,30,INK,false,'center')});
         if(o.showP&&r[1])txt(n(r[1]),W/2,y+ch-22,42,G,true,'center');
         y+=ch;
+      });
       });
       var ph=(o.img?dy.ph:[]).filter(function(q){return o.img[q[1]]&&!used[q[1]]});
       for(var a=0;a<ph.length;a+=2){
