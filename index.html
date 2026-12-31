@@ -978,7 +978,27 @@ function viewImg(k,eid,room){
     if(room.charAt(0)==='@'){var ix2=+room.slice(1);if(en&&en.items&&en.items[ix2]){var it2=en.items[ix2],left=picsOf(it2).filter(function(q){return q!==k});if(left.length)it2.photo=left[0];else delete it2.photo;it2.more=left.slice(1);save()}}else if(en&&en.photos&&en.photos[room]===k){delete en.photos[room];save()}
     idbDel(k);delete imgCache[k];d.remove();render();
   };
-  row.appendChild(b1);row.appendChild(b2);d.appendChild(im);d.appendChild(row);document.body.appendChild(d);
+  row.appendChild(b1);row.appendChild(b2);d.appendChild(im);d.appendChild(row);
+  var src=entries.filter(function(y){return y.id==eid})[0];
+  var srcItem=src&&room.charAt(0)==='@'?(src.items||[])[+room.slice(1)]:null;
+  if(src&&(room.charAt(0)!=='@'||(srcItem&&srcItem.n==='صورة الأوضة'))){
+    var b3=document.createElement('button');b3.type='button';b3.className='btn';b3.textContent='🔗 الصورة دي تبع أنهي صنف؟';b3.style.cssText='max-width:420px;margin:0';
+    b3.onclick=function(){
+      var box=document.createElement('div');box.style.cssText='width:100%;max-width:420px;max-height:45vh;overflow:auto';
+      entries.filter(function(y){return y.client===src.client&&y.date===src.date}).forEach(function(y){(y.items||[]).forEach(function(it){
+        if(it.n==='صورة الأوضة')return;
+        var c=document.createElement('button');c.type='button';c.className='btn';c.style.cssText='margin:0 0 6px';
+        c.textContent=it.n+(it.p?' — '+n(it.p):'')+(it.room?' · 📍 '+it.room:'');
+        c.onclick=function(){
+          if(srcItem){var left=picsOf(srcItem).filter(function(q){return q!==k});if(left.length)srcItem.photo=left[0];else delete srcItem.photo;srcItem.more=left.slice(1)}
+          else if(src.photos&&src.photos[room]===k)delete src.photos[room];
+          if(picsOf(it).indexOf(k)<0){if(!it.photo)it.photo=k;else (it.more=it.more||[]).push(k)}
+          save();d.remove();render()};
+        box.appendChild(c)})});
+      if(!box.children.length)box.textContent='مفيش أصناف متسجلة في اليوم ده';
+      box.style.color='#fff';b3.replaceWith(box);im.style.maxHeight='35%'};
+    d.appendChild(b3)}
+  document.body.appendChild(d);
 }
 document.getElementById('phb').onclick=function(){rpTarget=null;ipTarget=null;document.getElementById('phf').click()};
 document.getElementById('phf').onchange=function(){
@@ -1063,7 +1083,8 @@ function clientView(nm){
     seenPh={};
     var rg=d.querySelector('#cvr').value,showP=d.querySelector('#cvp').checked,from='';
     if(rg==='w')from=iso(weekStart(0));else if(rg==='m'){var d0=new Date();d0.setDate(d0.getDate()-30);from=iso(d0)}
-    var list=entries.filter(function(e){return e.client===nm&&(!from||e.date>=from)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
+    var to=rg==='w'?wkEnd():'9999';
+    var list=entries.filter(function(e){return e.client===nm&&e.date<=to&&(!from||e.date>=from)}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
     var tot=0,h='',msg=['بيان حساب '+nm],days=[],dayT=d.querySelector('#cvdt').checked;
     list.forEach(function(e){
       var day=DAYS[parse(e.date).getDay()]+' '+fmt(parse(e.date)),t0=tot;
@@ -1084,9 +1105,9 @@ function clientView(nm){
       if(!(e.items&&e.items.length)&&(e.done||e.amt)){h+='<table><tr><td>'+esc(e.done||'شغل')+'</td>'+(showP?'<td class="pr">'+(e.amt?n(e.amt):'')+'</td>':'')+'</tr></table>';tot+=+e.amt||0;msg.push(String(e.done||'شغل')+(e.amt?' = '+n(e.amt):''))}
       h+=cvPhoto(e,'')+(showP&&dayT&&tot>t0?'<div class="invt"><span>إجمالي اليوم</span><b>'+n(tot-t0)+'</b></div>':'')+'</div>';
     });
-    var dsc=pays.filter(function(p){return p.client===nm&&p.k==='d'&&(!from||p.date>=from)}).reduce(function(s,p){return s+(+p.amt||0)},0);
-    var paid=pays.filter(function(p){return p.client===nm&&p.k!=='d'&&(!from||p.date>=from)}).reduce(function(s,p){return s+(+p.amt||0)},0);
-    var bal=olds[nm]||0;ledgerRows(nm).forEach(function(x){bal+=x.d-x.c});
+    var dsc=pays.filter(function(p){return p.client===nm&&p.k==='d'&&p.date<=to&&(!from||p.date>=from)}).reduce(function(s,p){return s+(+p.amt||0)},0);
+    var paid=pays.filter(function(p){return p.client===nm&&p.k!=='d'&&p.date<=to&&(!from||p.date>=from)}).reduce(function(s,p){return s+(+p.amt||0)},0);
+    var bal=olds[nm]||0;ledgerRows(nm).forEach(function(x){if(!(x.date>to))bal+=x.d-x.c});
     var prior=Math.round((bal-tot+paid+dsc)*100)/100;
     days.forEach(function(x){x.total=x.rows.reduce(function(a,r){return a+(+r[1]||0)},0)});
     var pl='رصيد سابق';
@@ -1321,7 +1342,8 @@ function stImage(o){
 }
 function payBlock(i,v){var num=(payinfo.x||{}).voda,l=[];if(i)l.push('إنستاباي');if(v)l.push('فودافون كاش');return num&&l.length?'\n\nللتحويل ('+l.join(' أو ')+') على رقم:\n'+num:''}
 var SNK='weekly-sent-v1',sentMap={};try{sentMap=JSON.parse(localStorage.getItem(SNK))||{}}catch(e){}
-function curBal(c){var b=olds[c]||0;ledgerRows(c).forEach(function(x){b+=x.d-x.c});return Math.round(b*100)/100}
+function wkEnd(){var e=weekStart(0);e.setDate(e.getDate()+6);return iso(e)}
+function curBal(c){var b=olds[c]||0;ledgerRows(c).forEach(function(x){if(!(x.date>wkEnd()))b+=x.d-x.c});return Math.round(b*100)/100}
 function sentInfo(c){var r=sentMap[c];return r&&r.d>=iso(weekStart(0))?r:null}
 function sentText(c){var r=sentInfo(c);if(!r)return '';var t=new Date(r.t),h=t.getHours(),m=t.getMinutes();
   var w=DAYS[t.getDay()]+' '+fmt(t)+' الساعة '+(h%12||12)+':'+(m<10?'0':'')+m+(h<12?' ص':' م');
