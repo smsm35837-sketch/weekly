@@ -173,6 +173,7 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
 </div>
 </div>
 <div id="pgB" style="display:none">
+<button type="button" class="btn" id="whob" style="margin:0 0 8px">💰 مين دفع ومين لسه</button>
 <input id="q" type="search" placeholder="🔍 ابحث عن عميل (كل أسابيعه)">
 
 <div class="nav" id="nav" style="margin-top:12px">
@@ -506,6 +507,7 @@ document.getElementById('rb').onclick=function(){
   if(d.olds&&typeof d.olds==='object'){Object.keys(d.olds).forEach(function(k){if(!olds[k]&&+d.olds[k])olds[k]=+d.olds[k]});saveO()}
   if(d.workers&&Array.isArray(d.workers.people)&&d.workers.days){
     d.workers.people.forEach(function(p){if(typeof p==='string'&&p&&wdata.people.indexOf(p)<0)wdata.people.push(p)});
+    Object.keys(d.workers.rates||{}).forEach(function(p){if(!wdata.rates)wdata.rates={};if(!wdata.rates[p])wdata.rates[p]=+d.workers.rates[p]||0});
     Object.keys(d.workers.days).forEach(function(dt){var src=d.workers.days[dt];if(!src||typeof src!=='object')return;var dst=wDay(dt);Object.keys(src).forEach(function(p){if(!dst[p])dst[p]={p:(src[p].p===true?1:(+src[p].p||0)),m:+src[p].m||0}})});
     saveW();
   }
@@ -1305,6 +1307,23 @@ function sentSave(){try{localStorage.setItem(SNK,JSON.stringify(sentMap))}catch(
   var v=document.getElementById('cvsent');if(v)v.innerHTML=sentHtml(v.dataset.c)}
 function markSent(c){sentMap[c]={d:iso(new Date()),t:Date.now(),b:curBal(c)};sentSave()}
 document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-unsent]');if(!b)return;ev.stopPropagation();delete sentMap[b.dataset.unsent];sentSave()},true);
+function whoData(){
+  var w0=iso(weekStart(0)),e=weekStart(0);e.setDate(e.getDate()+6);var w6=iso(e),names={},r={no:[],yes:[],due:0,paid:0,range:fmt(weekStart(0))+' – '+fmt(e)};
+  entries.forEach(function(x){names[x.client]=1});pays.forEach(function(x){names[x.client]=1});Object.keys(olds).forEach(function(c){names[c]=1});
+  Object.keys(names).filter(Boolean).forEach(function(c){
+    var bal=curBal(c),paid=0;
+    ledgerRows(c).forEach(function(x){if(x.c&&!x.disc&&x.date>=w0&&x.date<=w6)paid+=x.c});
+    if(bal>0)r.due+=bal;r.paid+=paid;
+    if(paid>0)r.yes.push({c:c,bal:bal,paid:paid});else if(bal>0)r.no.push({c:c,bal:bal})});
+  function by(a,b){return b.bal-a.bal}r.no.sort(by);r.yes.sort(by);return r}
+document.getElementById('whob').onclick=function(){
+  var r=whoData(),o=document.createElement('div');o.className='ovl';
+  function row(x,right){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)"><b>'+esc(x.c)+'</b><span style="text-align:left">'+right+'</span></div>'}
+  var h='<div class="card sheet"><div class="cl">مين دفع ومين لسه</div><div class="sum">'+r.range+'</div><div class="sum" style="font-weight:700">إجمالي اللي برا: <b class="r">'+n(r.due)+'</b> · اتدفع الأسبوع ده: <b class="a">'+n(r.paid)+'</b></div>';
+  h+='<div class="cl" style="margin-top:14px">❌ لسه ما دفعوش ('+r.no.length+')</div>'+r.no.map(function(x){return row(x,'عليه <b class="r">'+n(x.bal)+'</b>')}).join('');
+  h+='<div class="cl" style="margin-top:14px">✅ دفعوا الأسبوع ده ('+r.yes.length+')</div>'+r.yes.map(function(x){return row(x,'دفع <b class="a">'+n(x.paid)+'</b><br>'+(x.bal>0?'باقي <b class="r">'+n(x.bal)+'</b>':'خالص ✓'))}).join('');
+  o.innerHTML=h+'<button type="button" class="btn cl2" style="margin-top:12px">رجوع</button></div>';
+  document.body.appendChild(o);o.querySelector('.cl2').onclick=function(){o.remove()}};
 function waConfirm(nm,text){
   var o=document.createElement('div');o.className='ovl';
   o.innerHTML='<div class="card sheet"><div class="cl">راجع الرسالة قبل الإرسال</div><div class="sum">'+esc(nm)+' — <span dir="ltr">'+esc(waNum(phones[nm]))+'</span></div><textarea style="height:36vh"></textarea><label class="pl"><input type="checkbox" class="pci"> إنستاباي</label><label class="pl"><input type="checkbox" class="pcv"> فودافون كاش</label><input class="pvo" dir="ltr" inputmode="tel" placeholder="رقم التحويل" style="display:none"><button type="button" class="btn wa">تأكيد وفتح واتساب</button><button type="button" class="mini" style="width:100%;margin-top:8px">إلغاء</button></div>';
@@ -1409,9 +1428,9 @@ function wWeek(){
   var st=wsOf(parse(wdate)),rows=[],tp=0,tm=0,dates=[];
   for(var i=0;i<7;i++){var x=new Date(st);x.setDate(st.getDate()+i);dates.push(iso(x))}
   wdata.people.forEach(function(p){
-    var dd=0,mm=0;
+    var dd=0,mm=0,rt=+(wdata.rates||{})[p]||0;
     dates.forEach(function(dt){var r=(wdata.days[dt]||{})[p];if(r){dd+=pv(r);mm+=+r.m||0}});
-    rows.push({p:p,d:dd,m:mm});tp+=dd;tm+=mm;
+    rows.push({p:p,d:dd,m:mm,rt:rt,w:dd*rt,left:dd*rt-mm});tp+=dd;tm+=mm;
   });
   var en=new Date(st);en.setDate(st.getDate()+6);
   return {rows:rows,tp:tp,tm:tm,range:fmt(st)+' – '+fmt(en)};
@@ -1421,7 +1440,8 @@ function updW(){
   wdata.people.forEach(function(p){var r=day[p];if(r){pc+=pv(r);mt+=+r.m||0}});
   document.getElementById('wsum').innerHTML='حضور اليوم: <b class="a">'+n(pc)+'</b> يوم · مصروف اليوم: <b class="r">'+n(mt)+'</b>';
   var w=wWeek();
-  document.getElementById('wweek').innerHTML=w.rows.length?('<div class="sum">'+w.range+'</div>'+w.rows.map(function(r){return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span>'+esc(r.p)+'</span><span>حضور <b class="a">'+n(r.d)+'</b> يوم · مصروف <b class="r">'+n(r.m)+'</b></span></div>'}).join('')+'<div style="padding:8px 0;font-weight:700">الإجمالي: حضور '+n(w.tp)+' يوم · مصروف '+n(w.tm)+'</div>'):'<div class="empty">ضيف الأسماء الأول</div>';
+  var tw=0,tl=0;w.rows.forEach(function(r){tw+=r.w;if(r.rt)tl+=r.left});
+  document.getElementById('wweek').innerHTML=w.rows.length?('<div class="sum">'+w.range+'</div>'+w.rows.map(function(r){return '<div style="padding:8px 0;border-top:1px solid var(--line)"><b>'+esc(r.p)+'</b><div>حضور <b class="a">'+n(r.d)+'</b> يوم'+(r.rt?' × '+n(r.rt)+' = <b>'+n(r.w)+'</b>':'')+' · مصروف <b class="r">'+n(r.m)+'</b></div><div style="font-weight:700">'+(r.rt?(r.left<0?'عليه <b class="r">'+n(-r.left)+'</b>':'الباقي ليه <b class="a">'+n(r.left)+'</b>'):'<span style="color:#d98a00">اكتب أجرة اليوم علشان يتحسب الباقي</span>')+'</div></div>'}).join('')+'<div style="padding:8px 0;font-weight:700;border-top:2px solid var(--line)">الإجمالي: حضور '+n(w.tp)+' يوم · أجرة '+n(tw)+' · مصروف '+n(w.tm)+' · الباقي '+n(tl)+'</div>'):'';
 }
 function drawW(){
   if(!wdate)wdate=iso(new Date());
@@ -1430,8 +1450,8 @@ function drawW(){
   document.getElementById('wdp').value=wdate;
   var day=wdata.days[wdate]||{};
   document.getElementById('wlist').innerHTML=wdata.people.length?wdata.people.map(function(p,ix){
-    var r=day[p]||{},v=pv(r),m=+r.m||0;
-    return '<div class="card" style="padding:10px;margin-bottom:8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1;font-size:16px;min-width:90px">'+esc(p)+'</b><button type="button" class="chip'+(v===1?' on':'')+'" data-wp="'+ix+'|1">'+(v===1?'✔ يوم كامل':'يوم كامل')+'</button><button type="button" class="chip'+(v===0.5?' on':'')+'" data-wp="'+ix+'|0.5">'+(v===0.5?'✔ نص يوم':'نص يوم')+'</button></div><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input data-wm="'+ix+'" value="'+(m||'')+'" inputmode="decimal" placeholder="مصروف" style="margin:0;flex:1"><button type="button" class="mini" data-wx="'+ix+'">'+(wPend===ix?'متأكد؟ احذف':'✕')+'</button></div></div>';
+    var r=day[p]||{},v=pv(r),m=+r.m||0,rt=+(wdata.rates||{})[p]||0;
+    return '<div class="card" style="padding:10px;margin-bottom:8px"><label style="margin:0 0 4px">أجرة اليوم</label><input data-wr="'+ix+'" inputmode="decimal" value="'+(rt||'')+'" placeholder="أجرة اليوم" style="margin:0 0 8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1;font-size:16px;min-width:90px">'+esc(p)+'</b><button type="button" class="chip'+(v===1?' on':'')+'" data-wp="'+ix+'|1">'+(v===1?'✔ يوم كامل':'يوم كامل')+'</button><button type="button" class="chip'+(v===0.5?' on':'')+'" data-wp="'+ix+'|0.5">'+(v===0.5?'✔ نص يوم':'نص يوم')+'</button></div><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input data-wm="'+ix+'" value="'+(m||'')+'" inputmode="decimal" placeholder="مصروف" style="margin:0;flex:1"><button type="button" class="mini" data-wx="'+ix+'">'+(wPend===ix?'متأكد؟ احذف':'✕')+'</button></div></div>';
   }).join(''):'';
   updW();
 }
@@ -1446,6 +1466,8 @@ document.getElementById('wlist').onclick=function(e){
   if(x){var ix=+x.dataset.wx;if(wPend===ix){wdata.people.splice(ix,1);wPend=-1;saveW()}else wPend=ix;drawW()}
 };
 document.getElementById('wlist').onchange=function(e){
+  var q=e.target.closest('[data-wr]');
+  if(q){var nm=wdata.people[+q.dataset.wr],v=num(q.value);if(!wdata.rates)wdata.rates={};if(v>0)wdata.rates[nm]=v;else delete wdata.rates[nm];saveW();updW();return}
   var i=e.target.closest('[data-wm]');if(!i)return;
   var p=wdata.people[+i.dataset.wm],d=wDay(wdate),r=d[p]||(d[p]={});
   r.m=num(i.value);saveW();updW();
@@ -1461,7 +1483,7 @@ document.getElementById('wnext').onclick=function(){wShift(1)};
 document.getElementById('wdp').onchange=function(){if(this.value){wdate=this.value;wPend=-1;drawW()}};
 document.getElementById('wcopy').onclick=function(){
   var w=wWeek(),b=document.getElementById('wcopy');
-  var t='الحضور والمصروف: '+w.range+'\n\n'+w.rows.map(function(r){return r.p+': حضور '+r.d+' يوم | مصروف '+n(r.m)}).join('\n')+'\n\nالإجمالي: حضور '+w.tp+' | مصروف '+n(w.tm);
+  var t='الحضور والمصروف: '+w.range+'\n\n'+w.rows.map(function(r){return r.p+': حضور '+r.d+' يوم'+(r.rt?' × '+n(r.rt)+' = '+n(r.w):'')+' | مصروف '+n(r.m)+(r.rt?(r.left<0?' | عليه '+n(-r.left):' | الباقي ليه '+n(r.left)):'')}).join('\n')+'\n\nالإجمالي: حضور '+w.tp+' | مصروف '+n(w.tm);
   function ok(){b.textContent='اتنسخ ✓';setTimeout(function(){b.textContent='نسخ ملخص الأسبوع'},1500)}
   try{navigator.clipboard.writeText(t).then(ok,function(){fb(t,ok)})}catch(x){fb(t,ok)}
 };
@@ -1520,6 +1542,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
     Object.keys(payinfo).forEach(function(c){m['pi:'+c]=J(payinfo[c])});
     Object.keys(reviewed).forEach(function(c){m['rv:'+c]=J(reviewed[c])});
     wdata.people.forEach(function(p){m['wp:'+p]='1'});
+    Object.keys(wdata.rates||{}).forEach(function(p){m['wr:'+p]=J(wdata.rates[p])});
     Object.keys(wdata.days).forEach(function(d){Object.keys(wdata.days[d]).forEach(function(p){m['wd:'+d+'\n'+p]=J(wdata.days[d][p])})});
     return m;
   }
@@ -1529,7 +1552,7 @@ var FB_CONFIG={apiKey:"AIzaSyDvVmHo1qz-DEDyl7U399ZZR2Gsm6wmmjw",authDomain:"week
     function upName(a){var x=a.indexOf(id);if(o===undefined){if(x>=0)a.splice(x,1)}else if(x<0)a.push(id)}
     function upMap(m){if(o===undefined)delete m[id];else m[id]=o}
     if(t==='e')upList(entries);else if(t==='p')upList(pays);else if(t==='c')upName(clients);
-    else if(t==='o')upMap(olds);else if(t==='pr')upMap(prices);else if(t==='ph')upMap(phones);else if(t==='pi')upMap(payinfo);else if(t==='rv')upMap(reviewed);else if(t==='wp')upName(wdata.people);
+    else if(t==='o')upMap(olds);else if(t==='pr')upMap(prices);else if(t==='ph')upMap(phones);else if(t==='pi')upMap(payinfo);else if(t==='rv')upMap(reviewed);else if(t==='wp')upName(wdata.people);else if(t==='wr')upMap(wdata.rates||(wdata.rates={}));
     else if(t==='wd'){var q=id.split('\n'),day=wDay(q[0]);if(o===undefined)delete day[q[1]];else day[q[1]]=o}
   }
   function busy(){var a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.closest('#list,#wlist,#pbk')}
