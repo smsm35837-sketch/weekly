@@ -1377,17 +1377,50 @@ function learnPrices(c,items){
 var openAll=false;
 function drawBook(){
   var c=document.getElementById('client').value.trim(),b=getBook(c),x=document.getElementById('pbk');
+  if(!c){x.innerHTML='';return}
   var ks=b?Object.keys(b):[];
-  if(!ks.length){x.innerHTML='';return}
   ks.sort(function(a,z){return b[a].n<b[z].n?-1:1});
-  var q={};cur.forEach(function(i){if(i.src)q[i.src]=(q[i.src]||0)+(i.q||1)});
-  var show=openAll?ks:ks.filter(function(k,i){return i<6||q[k]});
-  var h='<label>أصنافه (كل دوسة تضيف سطر)</label><div class="pgrid">'+show.map(function(k){return '<button type="button" class="pit'+(q[k]?' on':'')+'" data-pb="'+esc(k)+'"><span>'+esc(b[k].n)+'</span><b>'+n(b[k].p)+(q[k]?'<i>×'+q[k]+'</i>':'')+'</b></button>'}).join('')+'</div><div class="ptools">';
-  if(ks.length>6)h+='<button type="button" class="mini" data-pa="x">'+(openAll?'عرض أقل':'كل الأصناف ('+ks.length+')')+'</button>';
-  h+='<button type="button" class="mini" data-pe="x">'+(openPe?'▾':'◂')+' تعديل الأسعار</button></div>';
-  if(openPe)h+='<div class="card" style="padding:8px;margin:0 0 8px">'+ks.map(function(k){return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span style="flex:1">'+esc(b[k].n)+'</span><input data-ppk="'+esc(k)+'" value="'+b[k].p+'" inputmode="decimal" style="width:90px;margin:0"><button type="button" class="mini" data-pdl="'+esc(k)+'">✕</button></div>'}).join('')+'</div>';
+  var cnt=cur.filter(function(i){return i.src}).length;
+  var h='<button type="button" class="btn" data-pl="x" style="margin:8px 0">📋 قائمة الأصناف'+(cnt?' (اخترت '+cnt+')':'')+'</button>';
+  if(ks.length){h+='<div class="ptools"><button type="button" class="mini" data-pe="x">'+(openPe?'▾':'◂')+' تعديل الأسعار</button></div>';
+    if(openPe)h+='<div class="card" style="padding:8px;margin:0 0 8px">'+ks.map(function(k){return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span style="flex:1">'+esc(b[k].n)+'</span><input data-ppk="'+esc(k)+'" value="'+b[k].p+'" inputmode="decimal" style="width:90px;margin:0"><button type="button" class="mini" data-pdl="'+esc(k)+'">✕</button></div>'}).join('')+'</div>'}
   x.innerHTML=h;
 }
+var CATS=[['🍽️ سفرة',/سفر|نيش|بوفيه/],['🛏️ نوم',/(^|\s)(ال)?نوم/],['🚪 دولاب',/دولاب|دواليب/],['💡 أبليك',/[اأ]بليك/],['🖼️ براويز',/برواز|براويز/],['📦 أصناف تانية',/./]];
+function catOf(t){var o=[1,0,2,3,4];for(var i=0;i<o.length;i++)if(CATS[o[i]][1].test(t))return o[i];return 5}
+function dupKey(t,p,cat){
+  var w=norm(String(t)).replace(/\+/g,' ').replace(/([0-9٠-٩]+)/g,' $1 ').split(/\s+/);
+  var skip=[norm('عادي')];if(cat===0)skip.push(norm('سفرة'),norm('سفره'));
+  return cat+'|'+p+'|'+w.filter(function(v){return v&&skip.indexOf(v)<0}).sort().join(' ')}
+function bookGroups(c){
+  var b=getBook(c)||{},m={},g=CATS.map(function(){return []});
+  var q={};cur.forEach(function(i){if(i.src)q[i.src]=(q[i.src]||0)+(i.q||1)});
+  Object.keys(b).forEach(function(k){
+    var cat=catOf(b[k].n),d=dupKey(b[k].n,b[k].p,cat),r=m[d];
+    if(!r){r=m[d]={k:k,n:b[k].n,p:+b[k].p,q:0};g[cat].push(r)}
+    else if(b[k].n.length<r.n.length){r.k=k;r.n=b[k].n}
+    r.q+=q[k]||0});
+  g.forEach(function(l){l.sort(function(a,z){return a.p-z.p||(a.n<z.n?-1:1)})});
+  return g}
+function openList(){
+  var c=document.getElementById('client').value.trim();if(!c)return;
+  var o=document.createElement('div');o.className='ovl';
+  o.innerHTML='<div class="card sheet"><div class="cl">أصناف '+esc(c)+'</div><div class="sum">دوس على الصنف يتضاف للتسجيل</div>'+
+    '<div style="border:2px dashed var(--line);border-radius:12px;padding:8px;margin:8px 0"><b>➕ صنف جديد</b><input class="nn" placeholder="اسم الصنف"><input class="np" inputmode="decimal" placeholder="السعر"><button type="button" class="btn na" style="margin-top:6px">إضافة</button></div>'+
+    '<div class="ls"></div><button type="button" class="btn dn" style="position:sticky;bottom:8px;margin-top:12px">تم ✓</button></div>';
+  document.body.appendChild(o);
+  var ls=o.querySelector('.ls'),nn=o.querySelector('.nn'),np=o.querySelector('.np');
+  function draw(){
+    ls.innerHTML=bookGroups(c).map(function(l,i){if(!l.length)return '';
+      return '<div style="margin:14px 0 6px;padding:8px 10px;border-radius:10px;background:var(--line);font-weight:700;font-size:18px">'+CATS[i][0]+' ('+l.length+')</div>'+l.map(function(r){
+        return '<button type="button" data-k="'+esc(r.k)+'" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:right;font:inherit;font-size:16px;color:var(--tx);background:transparent;padding:13px 10px;margin:0 0 6px;border-radius:10px;border:'+(r.q?'2px solid var(--ok)':'1px solid var(--line)')+'"><span style="flex:1">'+(r.q?'✔ ':'')+esc(r.n)+(r.q?' <b>×'+r.q+'</b>':'')+'</span><b style="font-size:19px">'+n(r.p)+'</b></button>'}).join('')}).join('')||'<div class="sum">لسه مفيش أصناف، اكتب أول صنف فوق</div>'}
+  ls.onclick=function(ev){var t=ev.target.closest('[data-k]');if(t){chipAdd(t.dataset.k);draw()}};
+  o.querySelector('.na').onclick=function(){
+    var name=nn.value.trim(),p=num(np.value),k=itemKey(name);
+    if(!k){nn.focus();return}if(!(p>0)){np.focus();return}
+    var b=prices[c]=prices[c]||{};b[k]={n:name,p:p};savePr();chipAdd(k);nn.value='';np.value='';draw()};
+  o.querySelector('.dn').onclick=function(){o.remove()};
+  draw()}
 function chipAdd(k){
   var c=document.getElementById('client').value.trim(),b=getBook(c);
   if(!b||!b[k])return;
@@ -1398,10 +1431,10 @@ function chipAdd(k){
 var pbk=document.getElementById('pbk');
 pbk.onclick=function(e){
   var a=e.target.closest('[data-pb]');if(a){chipAdd(a.dataset.pb);return}
-  if(e.target.closest('[data-pa]')){openAll=!openAll;drawBook();return}
+  if(e.target.closest('[data-pl]')){openList();return}
   var t=e.target.closest('[data-pe]');if(t){openPe=!openPe;drawBook();return}
   var d=e.target.closest('[data-pdl]');
-  if(d){var c=document.getElementById('client').value.trim();if(prices[c]){delete prices[c][d.dataset.pdl];savePr()}drawBook()}
+  if(d){var c=document.getElementById('client').value.trim();var pc=prices[c],t=pc&&pc[d.dataset.pdl];if(t){var key=dupKey(t.n,t.p,catOf(t.n));Object.keys(pc).forEach(function(k){if(dupKey(pc[k].n,pc[k].p,catOf(pc[k].n))===key)delete pc[k]});savePr()}drawBook()}
 };
 pbk.onchange=function(e){
   var i=e.target.closest('[data-ppk]');if(!i)return;
