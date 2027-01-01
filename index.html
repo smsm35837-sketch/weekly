@@ -1429,7 +1429,7 @@ function drawBook(){
   ks.sort(function(a,z){return b[a].n<b[z].n?-1:1});
   var cnt=cur.filter(function(i){return i.src}).length;
   var h='<button type="button" class="btn" data-pl="x" style="margin:8px 0">📋 قائمة الأصناف'+(cnt?' (اخترت '+cnt+')':'')+'</button>';
-  if(ks.length){h+='<div style="display:flex;gap:6px;align-items:center"><input class="nums" inputmode="text" placeholder="🔢 أرقام الأصناف: 1 3 5" style="margin:0;flex:1"><button type="button" class="mini" data-nums="1">أضف</button></div><div class="nmsg sum">'+esc(lastNumMsg)+'</div>';lastNumMsg='';
+  if(ks.length){h+='<div style="display:flex;gap:6px;align-items:center"><input class="nums" inputmode="text" placeholder="🔢 أرقام الأصناف: ١ ٣ ٥" style="margin:0;flex:1"><button type="button" class="mini" data-nums="1">أضف</button></div><div class="nmsg sum">'+esc(lastNumMsg)+'</div>';lastNumMsg='';
     h+='<div class="ptools"><button type="button" class="mini" data-pe="x">'+(openPe?'▾':'◂')+' تعديل الأسعار</button></div>';
     if(openPe)h+='<div class="card" style="padding:8px;margin:0 0 8px">'+ks.map(function(k){return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span style="flex:1">'+esc(b[k].n)+'</span><input data-ppk="'+esc(k)+'" value="'+b[k].p+'" inputmode="decimal" style="width:90px;margin:0"><button type="button" class="mini" data-pdl="'+esc(k)+'">✕</button></div>'}).join('')+'</div>'}
   x.innerHTML=h;
@@ -1458,13 +1458,14 @@ function numbered(c){
 function addNums(c,text){
   var t=String(text).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}),list=t.match(/[0-9]+/g)||[];
   numbered(c);var b=getBook(c)||{},ok=[],bad=[];
-  list.forEach(function(v){var k=Object.keys(b).filter(function(k){return b[k].no===+v})[0];if(k){chipAdd(k);ok.push(b[k].n)}else bad.push(v)});
+  list.forEach(function(v){var k=Object.keys(b).filter(function(k){return b[k].no===+v})[0];if(k){chipAdd(k);ok.push(b[k].n)}else bad.push(arNum(v))});
   return (ok.length?'✔ اتضاف: '+ok.join('، '):'')+(bad.length?(ok.length?' — ':'')+'مفيش صنف رقم '+bad.join('، '):'')}
 var lastNumMsg='';
 function runNums(inp){var c=document.getElementById('client').value.trim();if(!inp.value.trim())return '';var m=addNums(c,inp.value);inp.value='';return m}
 // ---- voice order: client name, then item numbers
 var vOn=false,vRec=null,vBar=null,vQuiet=0;
-function vNorm(t){return String(t).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[\/\\.,،\-]/g,' ').replace(/\s+/g,' ').trim()}
+function arNum(v){return String(v).replace(/[0-9]/g,function(d){return String.fromCharCode(1632+ +d)})}
+function vNorm(t){return String(t).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g,'').normalize('NFKC').replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/([0-9]+)/g,' $1 ').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[\/\\.,،\-]/g,' ').replace(/\s+/g,' ').trim()}
 var V_NUM={'واحد':1,'اتنين':2,'اثنين':2,'اثنان':2,'تلاته':3,'ثلاثه':3,'اربعه':4,'خمسه':5,'سته':6,'سبعه':7,'تمانيه':8,'ثمانيه':8,'تمنيه':8,'تسعه':9,'عشره':10,'حداشر':11,'اتناشر':12,'تلتاشر':13,'تلاتاشر':13,'اربعتاشر':14,'خمستاشر':15,'ستاشر':16,'سبعتاشر':17,'تمنتاشر':18,'تسعتاشر':19,'عشرين':20,'تلاتين':30,'ثلاثين':30,'اربعين':40,'خمسين':50};
 function vNums(text){
   var w=vNorm(text).split(' '),out=[],last=0;
@@ -1524,13 +1525,13 @@ function openList(){
   var o=document.createElement('div');o.className='ovl';
   o.innerHTML='<div class="card sheet"><div class="cl">أصناف '+esc(c)+'</div><div class="sum">دوس على الصنف يتضاف للتسجيل</div>'+
     '<div style="border:2px dashed var(--line);border-radius:12px;padding:8px;margin:8px 0"><b>➕ صنف جديد</b><input class="nn" placeholder="اسم الصنف"><input class="np" inputmode="decimal" placeholder="السعر"><button type="button" class="btn na" style="margin-top:6px">إضافة</button></div>'+
-    '<div style="display:flex;gap:6px;align-items:center"><input class="nums" inputmode="text" placeholder="🔢 أرقام الأصناف: 1 3 5" style="margin:0;flex:1"><button type="button" class="mini" data-nums="1">أضف</button></div><div class="nmsg sum"></div><div class="ls"></div><button type="button" class="btn dn" style="position:sticky;bottom:8px;margin-top:12px">تم ✓</button></div>';
+    '<div style="display:flex;gap:6px;align-items:center"><input class="nums" inputmode="text" placeholder="🔢 أرقام الأصناف: ١ ٣ ٥" style="margin:0;flex:1"><button type="button" class="mini" data-nums="1">أضف</button></div><div class="nmsg sum"></div><div class="ls"></div><button type="button" class="btn dn" style="position:sticky;bottom:8px;margin-top:12px">تم ✓</button></div>';
   document.body.appendChild(o);
   var ls=o.querySelector('.ls'),nn=o.querySelector('.nn'),np=o.querySelector('.np');
   function draw(){
     ls.innerHTML=numbered(c).map(function(l,i){if(!l.length)return '';
       return '<div style="margin:14px 0 6px;padding:8px 10px;border-radius:10px;background:var(--line);font-weight:700;font-size:18px">'+CATS[i][0]+' ('+l.length+')</div>'+l.map(function(r){
-        return '<button type="button" data-k="'+esc(r.k)+'" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:right;font:inherit;font-size:16px;color:var(--tx);background:transparent;padding:13px 10px;margin:0 0 6px;border-radius:10px;border:'+(r.q?'2px solid var(--ok)':'1px solid var(--line)')+'"><b style="min-width:34px;text-align:center;border-radius:8px;background:var(--line);padding:2px 4px">'+r.no+'</b><span style="flex:1">'+(r.q?'✔ ':'')+esc(r.n)+(r.q?' <b>×'+r.q+'</b>':'')+'</span><b style="font-size:19px">'+n(r.p)+'</b></button>'}).join('')}).join('')||'<div class="sum">لسه مفيش أصناف، اكتب أول صنف فوق</div>'}
+        return '<button type="button" data-k="'+esc(r.k)+'" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:right;font:inherit;font-size:16px;color:var(--tx);background:transparent;padding:13px 10px;margin:0 0 6px;border-radius:10px;border:'+(r.q?'2px solid var(--ok)':'1px solid var(--line)')+'"><b style="min-width:34px;text-align:center;border-radius:8px;background:var(--line);padding:2px 4px">'+arNum(r.no)+'</b><span style="flex:1">'+(r.q?'✔ ':'')+esc(r.n)+(r.q?' <b>×'+r.q+'</b>':'')+'</span><b style="font-size:19px">'+n(r.p)+'</b></button>'}).join('')}).join('')||'<div class="sum">لسه مفيش أصناف، اكتب أول صنف فوق</div>'}
   ls.onclick=function(ev){var t=ev.target.closest('[data-k]');if(t){chipAdd(t.dataset.k);draw()}};
   o.querySelector('.na').onclick=function(){
     var name=nn.value.trim(),p=num(np.value),k=itemKey(name);
