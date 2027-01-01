@@ -1494,13 +1494,24 @@ function vList(){return Array.prototype.filter.call(document.querySelectorAll('.
 function vPick(c){
   var old=vList();if(old)old.remove();
   var i=document.getElementById('client');i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}));openList();
-  vSay(c+' — قول أرقام الأصناف، أو «امسح» أو «تم»')}
+  vSay(c+' — قول الأرقام، أو «امسح رقم…» أو «امسح كله» أو «تم»')}
 function vHear(text){
   var t=vNorm(text),o=vList();
   if(/^(تم|خلاص|تمام|قفل|اقفل)$/.test(t)){if(o)o.remove();vStop('تمام، راجع ودوس «إضافة»');return}
-  if(/^(امسح|الغي|الغاء)( اخر.*)?$/.test(t)){
-    for(var k=cur.length-1;k>=0;k--)if(cur[k].src){var g=cur.splice(k,1)[0];delete pendItem[itemKey2(g)];renderItems();drawBook();if(o)o.redraw();vSay('مسحت: '+g.n);return}
-    vSay('مفيش صنف أمسحه');return}
+  var del=t.match(/^(امسح|امسحي|مسح|الغي|الغاء|لغي|شيل)(?: |$)(.*)$/);
+  if(del){
+    var rest=del[2],nm=document.getElementById('client').value.trim(),bk=getBook(nm)||{},gone=[];
+    function drop(k){var g=cur.splice(k,1)[0];delete pendItem[itemKey2(g)];gone.push(g.n)}
+    var dk=function(x){return dupKey(x.n,+x.p,catOf(x.n))},nos=vNums(rest),miss=[],k;
+    if(/(^| )(كله|كلها|كلهم|الكل|كل)( |$)/.test(rest)){for(k=cur.length-1;k>=0;k--)if(cur[k].src)drop(k)}
+    else if(nos.length){nos.forEach(function(no){
+      var key=Object.keys(bk).filter(function(x){return bk[x].no===no})[0],f=-1;
+      if(key)for(var j=cur.length-1;j>=0;j--){var src=cur[j].src;if(src&&bk[src]&&dk(bk[src])===dk(bk[key])){f=j;break}}
+      if(f>=0)drop(f);else miss.push(arNum(no))})}
+    else if(!rest||/^(اخر|الاخير)/.test(rest)){for(k=cur.length-1;k>=0;k--)if(cur[k].src){drop(k);break}}
+    else{vSay('قول «امسح رقم ٣» أو «امسح كله»');return}
+    renderItems();drawBook();if(o)o.redraw();
+    vSay((gone.length?'مسحت: '+gone.join('، '):'')+(miss.length?(gone.length?' — ':'')+'رقم '+miss.join('، ')+' مش متضاف':'')||'مفيش صنف أمسحه');return}
   var nums=vNums(text),c=document.getElementById('client').value.trim();
   if(o&&nums.length){var m=addNums(c,nums.join(' '));o.redraw();vSay(m);return}
   var f=vFind(text);
