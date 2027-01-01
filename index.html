@@ -163,6 +163,9 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
   <button class="btn" id="add" style="position:sticky;bottom:10px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)">إضافة</button>
 </div>
 
+<div class="card"><b>📥 استلام شغل العامل</b>
+<textarea id="wtxt" style="height:110px" placeholder="الصق رسالة العامل هنا"></textarea>
+<button type="button" class="btn" id="wlist" style="margin-bottom:6px;background:var(--chip);color:var(--pri)">📤 ابعت قايمة العملاء للعامل</button><button type="button" class="btn" id="wrev">مراجعة قبل الحفظ</button><div class="sum" id="wmsg"></div></div>
 <div class="card">
   <div class="cl" style="margin-bottom:6px">تسجيل مجمّع (لصق)</div>
   <div class="sum">اكتب أوفلاين في أي نوتس أو تليجرام، وبعدين الصقه هنا. اسم العميل في سطر، وتحته كل بند وسعره، وسطر «باقي 300» لو في باقي. سيب سطر فاضي بين كل عميل. بيتسجّل على اليوم المختار فوق.</div>
@@ -526,6 +529,55 @@ document.getElementById('rb').onclick=function(){
 };
 function tab(w){checkDay();[1,2,3,4,5].forEach(function(i){document.getElementById('pg'+'ABCDE'.charAt(i-1)).style.display=i===w?'':'none';document.getElementById('t'+i).classList.toggle('on',i===w)});if(w===2){render();fillRn()}if(w===3)stInit();if(w===4)drawW();if(w===5)drawD();window.scrollTo(0,0)}
 [1,2,3,4,5].forEach(function(i){document.getElementById('t'+i).onclick=function(){tab(i)}});
+function wParse(raw){
+  var date=iso(new Date()),out=[],c=null,place='';
+  raw.replace(/[\u200e\u200f]/g,'').split('\n').forEach(function(l){
+    l=l.replace(/^\s*\[[^\]]*\]\s*[^:]*:\s*/,'').trim();var m;
+    if(!l){c=null;return}
+    if(m=l.match(/^تاريخ\s*[:=]?\s*(\d{4}-\d{2}-\d{2})/)){date=m[1];return}
+    if(!c){c={name:l,items:[]};place='';out.push(c);return}
+    if(m=l.match(/^(?:المكان|مكان)\s*[:=]\s*(.*)$/)){place=m[1].trim();return}
+    var q=1;if(m=l.match(/^([0-9٠-٩]+)\s*[x×*]\s*(.+)$/)){q=num(m[1])||1;l=m[2]}
+    for(var k=0;k<Math.min(q,50);k++)c.items.push({n:l,room:place})});
+  return {date:date,list:out.filter(function(c){return c.items.length})}}
+function wPrice(c,name){
+  var b=getBook(c)||{},k=itemKey(name);if(b[k])return +b[k].p;
+  var d=dupKey(name,0,catOf(name)),hit=Object.keys(b).filter(function(x){return dupKey(b[x].n,0,catOf(b[x].n))===d}).map(function(x){return +b[x].p});
+  return hit.length&&hit.every(function(v){return v===hit[0]})?hit[0]:0}
+document.getElementById('wlist').onclick=function(){
+  var t='قايمة العامل\n\n'+vClients().map(function(c){return [c].concat([].concat.apply([],bookGroups(c)).map(function(r){return r.n})).join('\n')}).join('\n\n'),m=document.getElementById('wmsg');
+  function copy(){navigator.clipboard.writeText(t).then(function(){m.textContent='اتنسخت القايمة، الصقها للعامل'},function(){m.textContent='ما قدرتش أنسخ القايمة'})}
+  if(navigator.share)navigator.share({text:t}).catch(function(e){if(e.name!=='AbortError')copy()});else copy()};
+document.getElementById('wrev').onclick=function(){
+  var box=document.getElementById('wtxt'),r=wParse(box.value),msg=document.getElementById('wmsg');
+  if(!r.list.length){msg.textContent='مفيش شغل مفهوم: اسم العميل في سطر وتحته الأصناف';return}
+  msg.textContent='';
+  var names=vClients(),o=document.createElement('div');o.className='ovl';
+  o.innerHTML='<div class="card sheet"><div class="cl">مراجعة قبل الحفظ</div><input type="date" class="wd" value="'+r.date+'"><div class="wl"></div><div class="wt sum" style="font-weight:700"></div><button type="button" class="btn ws">تأكيد الحفظ</button><button type="button" class="btn wx" style="margin-top:6px">رجوع</button></div>';
+  document.body.appendChild(o);
+  var wl=o.querySelector('.wl'),wt=o.querySelector('.wt'),armed=false;
+  r.list.forEach(function(c){var f=vFind(c.name);c.client=names.indexOf(c.name)>=0?c.name:f.length===1?f[0]:'';c.items.forEach(function(i){i.p=c.client?wPrice(c.client,i.n):0})});
+  function total(){var t=0;r.list.forEach(function(c){c.items.forEach(function(i){t+=+i.p||0})});wt.textContent='الإجمالي: '+n(t);armed=false;o.querySelector('.ws').textContent='تأكيد الحفظ'}
+  function draw(){
+    wl.innerHTML=r.list.map(function(c,a){
+      return '<div class="card" style="padding:8px;margin:8px 0"><div class="sum">كتب: '+esc(c.name)+'</div><select data-wc="'+a+'" style="'+(c.client?'':'border:2px solid #d98a00')+'"><option value="">⚠️ اختار العميل</option><option value="+"'+(c.client===c.name&&names.indexOf(c.name)<0?' selected':'')+'>➕ عميل جديد: '+esc(c.name)+'</option>'+names.map(function(x){return '<option'+(x===c.client?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>'}).join('')+'</select>'+
+      c.items.map(function(i,j){return '<div style="display:flex;gap:6px;align-items:center;margin:6px 0"><span style="flex:1">'+esc(i.n)+(i.room?' <small>📍 '+esc(i.room)+'</small>':'')+'</span><input data-wp="'+a+'|'+j+'" inputmode="decimal" placeholder="السعر" value="'+(i.p||'')+'" style="width:90px;margin:0;'+(i.p?'':'border:2px solid #d98a00')+'"><button type="button" class="mini" data-wd="'+a+'|'+j+'">✕</button></div>'}).join('')+'</div>'}).join('');
+    total()}
+  wl.onchange=function(ev){var t=ev.target;if(t.dataset.wc===undefined)return;var c=r.list[+t.dataset.wc];c.client=t.value==='+'?c.name:t.value;c.items.forEach(function(i){if(!i.typed)i.p=c.client?wPrice(c.client,i.n):0});draw()};
+  wl.oninput=function(ev){var t=ev.target;if(t.dataset.wp===undefined)return;var x=t.dataset.wp.split('|'),i=r.list[+x[0]].items[+x[1]];i.p=num(t.value);i.typed=true;t.style.border=i.p?'':'2px solid #d98a00';total()};
+  wl.onclick=function(ev){var t=ev.target.closest('[data-wd]');if(!t)return;var x=t.dataset.wd.split('|');r.list[+x[0]].items.splice(+x[1],1);if(!r.list[+x[0]].items.length)r.list.splice(+x[0],1);draw()};
+  o.querySelector('.wx').onclick=function(){o.remove()};
+  o.querySelector('.ws').onclick=function(){
+    var date=o.querySelector('.wd').value,btn=this;
+    if(!date||!r.list.length){wt.textContent='مفيش حاجة تتحفظ';return}
+    if(r.list.some(function(c){return !c.client})){wt.textContent='اختار العميل لكل مجموعة';return}
+    if(r.list.some(function(c){return c.items.some(function(i){return !(i.p>0)})})){wt.textContent='فيه أصناف من غير سعر (البرتقالي)';return}
+    var dup=r.list.filter(function(c){return isDup(c.client,date,c.items,'')}).map(function(c){return c.client});
+    if(dup.length&&!armed){armed=true;wt.textContent='⚠️ شغل مشابه متسجل في اليوم ده لـ '+dup.join('، ');btn.textContent='احفظ برضه';return}
+    r.list.forEach(function(c,a){var its=c.items.map(function(i){var x={n:i.n,p:i.p};if(i.room)x.room=i.room;return x});
+      entries.push({id:Date.now()+a,client:c.client,date:date,done:its.map(function(i){return i.n+' '+i.p}).join('\n'),todo:'',amt:sum2(its),rem:0,items:its});learnPrices(c.client,its)});
+    save();savePr();render();o.remove();box.value='';msg.textContent='✔ اتحفظ شغل '+r.list.length+' عميل'};
+  draw()};
 document.getElementById('bulkb').onclick=function(){
   var raw=document.getElementById('bulk').value,bdate=sel,mm=raw.match(/^\s*تاريخ\s*[:=]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})[^\n]*\n?/);
   if(mm){

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تسجيل شغل العامل</title>
+<style>
+:root{--bg:#f4f6fa;--c:#fff;--t:#1c2430;--l:#e3e7ee;--p:#1a8fe3;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#12161d;--c:#1b212b;--t:#eef2f7;--l:#323b4a;color-scheme:dark}}
+#cl button,#ch button{width:auto;margin:3px;padding:9px 12px;background:transparent;color:var(--t);border:1px solid var(--l);font-weight:400}#cl button.on{background:var(--p);color:#fff}
+body{margin:0;padding:12px;background:var(--bg);color:var(--t);font:17px system-ui,sans-serif}
+.c{background:var(--c);border:1px solid var(--l);border-radius:14px;padding:12px;margin-bottom:10px}
+input,textarea,button{box-sizing:border-box;width:100%;font:inherit;border-radius:10px;border:1px solid var(--l);padding:12px;margin:4px 0;background:var(--c);color:var(--t)}
+button{background:var(--p);color:#fff;border:0;font-weight:700}
+button.s{background:transparent;color:var(--t);border:1px solid var(--l)}
+pre{white-space:pre-wrap;font:inherit;margin:0}
+</style></head><body>
+<div class="c"><b>شغل العامل</b>
+<label>التاريخ<input type="date" id="d"></label>
+<div id="cl"></div><input id="n" placeholder="اسم العميل">
+<input id="pl" placeholder="مكان الشغل (اختياري)">
+<div id="ch"></div><textarea id="it" rows="6" placeholder="كل صنف في سطر&#10;سفرة 2فانوس&#10;دولاب مسطرة"></textarea>
+<button id="add">➕ ضيف العميل</button></div>
+<div id="q"></div>
+<button id="wa">📲 ابعت واتساب</button>
+<button class="s" id="cp">📋 نسخ</button>
+<button class="s" id="clr">مسح الكل بعد الإرسال</button>
+<div id="m"></div><div id="off" class="c" style="margin-top:10px"></div>
+<div class="c"><b>تحديث قايمة العملاء</b><textarea id="lst" rows="3" placeholder="الصق القايمة اللي بعتها صاحب الشغل"></textarea><button class="s" id="imp">حفظ القايمة</button></div>
+<script>
+var K='worker-draft-v1',$=function(i){return document.getElementById(i)},st={d:'',list:[],n:'',pl:'',it:''},armed=false;
+try{st=JSON.parse(localStorage.getItem(K))||st}catch(e){}
+function today(){var x=new Date();return new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+$('d').value=st.list.length&&st.d?st.d:today();['n','pl','it'].forEach(function(k){$(k).value=st[k]||''});
+function keep(){st.d=$('d').value;['n','pl','it'].forEach(function(k){st[k]=$(k).value});try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
+function block(c){return c.n+'\n'+(c.pl?'المكان: '+c.pl+'\n':'')+c.it.join('\n')}
+function current(){var n=$('n').value.trim(),it=$('it').value.split('\n').map(function(s){return s.trim()}).filter(Boolean);return n&&it.length?{n:n,pl:$('pl').value.trim(),it:it}:null}
+function half(){return !current()&&($('n').value.trim()||$('it').value.trim())}
+function draw(){$('q').innerHTML='';st.list.forEach(function(c,i){var d=document.createElement('div');d.className='c';var p=document.createElement('pre');p.textContent=block(c);var b=document.createElement('button');b.className='s';b.textContent='تعديل';b.onclick=function(){if(current()||half()){$('m').textContent='ضيف العميل اللي بتكتبه الأول';return}st.list.splice(i,1);$('n').value=c.n;$('pl').value=c.pl;$('it').value=c.it.join('\n');keep();draw()};d.appendChild(p);d.appendChild(b);$('q').appendChild(d)})}
+function push(){var c=current();if(!c)return false;st.list.push(c);$('n').value=$('pl').value=$('it').value='';keep();draw();return true}
+$('add').onclick=function(){$('m').textContent=push()?'':'اكتب اسم العميل والأصناف'};
+function message(){if(half()){$('m').textContent='كمّل اسم العميل والأصناف الأول';return ''}push();if(!st.list.length){$('m').textContent='مفيش شغل مكتوب';return ''}return 'تاريخ: '+$('d').value+'\n\n'+st.list.map(block).join('\n\n')}
+$('wa').onclick=function(){var t=message();if(!t)return;if(navigator.share)navigator.share({text:t}).catch(function(){});else location.href='whatsapp://send?text='+encodeURIComponent(t)};
+$('cp').onclick=function(){var t=message();if(t)navigator.clipboard.writeText(t).then(function(){$('m').textContent='اتنسخ ✓'},function(){$('m').textContent='النسخ ما نفعش، استخدم واتساب'})};
+$('clr').onclick=function(){if(!armed){armed=true;$('clr').textContent='دوس تاني للتأكيد';return}armed=false;st.list=[];$('n').value=$('pl').value=$('it').value='';$('d').value=today();$('clr').textContent='مسح الكل بعد الإرسال';keep();draw()};
+var LK='worker-list-v1',L=[];try{L=JSON.parse(localStorage.getItem(LK))||[]}catch(e){}
+function btn(box,text,on,fn){var b=document.createElement('button');b.type='button';b.textContent=text;if(on)b.className='on';b.onclick=fn;box.appendChild(b)}
+function chips(){
+  var n=$('n').value.trim();$('cl').innerHTML='';$('ch').innerHTML='';
+  L.forEach(function(c){btn($('cl'),c.n,c.n===n,function(){if($('it').value.trim()&&n&&n!==c.n)push();$('n').value=c.n;keep();chips()});
+    if(c.n===n)c.it.forEach(function(x){btn($('ch'),'+ '+x,false,function(){var t=$('it').value.replace(/\n+$/,'');$('it').value=(t?t+'\n':'')+x;keep()})})})}
+$('imp').onclick=function(){
+  var r=$('lst').value.replace(/[\u200e\u200f]/g,'').split(/\n\s*\n/).map(function(b){var a=b.split('\n').map(function(x){return x.trim()}).filter(Boolean);return {n:a[0],it:a.slice(1)}}).filter(function(c){return c.n&&c.n!=='قايمة العامل'});
+  if(!r.length){$('m').textContent='القايمة فاضية';return}
+  L=r;try{localStorage.setItem(LK,JSON.stringify(L))}catch(e){}$('lst').value='';$('m').textContent='✔ اتحفظ '+r.length+' عميل';chips()};
+['d','n','pl','it'].forEach(function(k){$(k).oninput=keep});$('n').addEventListener('input',chips);
+var old=$('add').onclick;$('add').onclick=function(){old();chips()};draw();chips();
+$('off').textContent='افتح الصفحة مرة والنت شغال قبل ما تعتمد عليها من غير نت';
+if('serviceWorker' in navigator){navigator.serviceWorker.register('worker-sw.js',{scope:'./worker.html'}).then(function(g){var w=g.installing||g.waiting||g.active;function ok(){if(w.state==='activated')$('off').textContent='✔ الصفحة جاهزة تشتغل من غير نت'}if(w){ok();w.addEventListener('statechange',ok)}}).catch(function(){})}
+</script></body></html>
