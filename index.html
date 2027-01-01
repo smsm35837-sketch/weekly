@@ -165,7 +165,7 @@ select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px s
 
 <div class="card"><b>📥 استلام شغل العامل</b>
 <textarea id="wtxt" style="height:110px" placeholder="الصق رسالة العامل هنا"></textarea>
-<button type="button" class="btn" id="wlist" style="margin-bottom:6px;background:var(--chip);color:var(--pri)">📤 ابعت قايمة العملاء للعامل</button><button type="button" class="btn" id="wrev">مراجعة قبل الحفظ</button><div class="sum" id="wmsg"></div></div>
+<button type="button" class="btn" id="wsend" style="margin-bottom:6px;background:var(--chip);color:var(--pri)">📤 ابعت قايمة العملاء للعامل</button><button type="button" class="btn" id="wrev">مراجعة قبل الحفظ</button><div class="sum" id="wmsg"></div></div>
 <div class="card">
   <div class="cl" style="margin-bottom:6px">تسجيل مجمّع (لصق)</div>
   <div class="sum">اكتب أوفلاين في أي نوتس أو تليجرام، وبعدين الصقه هنا. اسم العميل في سطر، وتحته كل بند وسعره، وسطر «باقي 300» لو في باقي. سيب سطر فاضي بين كل عميل. بيتسجّل على اليوم المختار فوق.</div>
@@ -544,10 +544,20 @@ function wPrice(c,name){
   var b=getBook(c)||{},k=itemKey(name);if(b[k])return +b[k].p;
   var d=dupKey(name,0,catOf(name)),hit=Object.keys(b).filter(function(x){return dupKey(b[x].n,0,catOf(b[x].n))===d}).map(function(x){return +b[x].p});
   return hit.length&&hit.every(function(v){return v===hit[0]})?hit[0]:0}
-document.getElementById('wlist').onclick=function(){
-  var t='قايمة العامل\n\n'+vClients().map(function(c){return [c].concat([].concat.apply([],bookGroups(c)).map(function(r){return r.n})).join('\n')}).join('\n\n'),m=document.getElementById('wmsg');
-  function copy(){navigator.clipboard.writeText(t).then(function(){m.textContent='اتنسخت القايمة، الصقها للعامل'},function(){m.textContent='ما قدرتش أنسخ القايمة'})}
-  if(navigator.share)navigator.share({text:t}).catch(function(e){if(e.name!=='AbortError')copy()});else copy()};
+document.getElementById('wsend').onclick=function(){
+  var blocks=[];
+  vClients().forEach(function(c){var items=[];
+    try{items=[].concat.apply([],bookGroups(c)).map(function(r){return r.n})}
+    catch(e){try{var bk=getBook(c)||{};items=Object.keys(bk).map(function(k){return bk[k].n}).filter(Boolean)}catch(e2){}}
+    blocks.push([c].concat(items).join('\n'))});
+  var o=document.createElement('div');o.className='ovl';
+  o.innerHTML='<div class="card sheet"><div class="cl">قايمة العامل ('+blocks.length+' عميل)</div><textarea readonly style="height:40vh"></textarea><button type="button" class="btn lc">📋 نسخ القايمة</button><button type="button" class="btn lw" style="margin-top:6px">📲 ابعت واتساب</button><button type="button" class="btn lx" style="margin-top:6px">رجوع</button><div class="sum lm"></div></div>';
+  document.body.appendChild(o);
+  var ta=o.querySelector('textarea'),m=o.querySelector('.lm');ta.value='قايمة العامل\n\n'+blocks.join('\n\n');
+  function old(){ta.focus();ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}m.textContent=ok?'✔ اتنسخت، الصقها في واتساب العامل':'دوس مطولًا على الكلام واختار «تحديد الكل» ثم «نسخ»'}
+  o.querySelector('.lc').onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(ta.value).then(function(){m.textContent='✔ اتنسخت، الصقها في واتساب العامل'},old);else old()};
+  o.querySelector('.lw').onclick=function(){if(ta.value.length>1800){this.textContent='القايمة طويلة: انسخها والصقها';o.querySelector('.lc').click()}else window.open('https://wa.me/?text='+encodeURIComponent(ta.value),'_blank')};
+  o.querySelector('.lx').onclick=function(){o.remove()}};
 document.getElementById('wrev').onclick=function(){
   var box=document.getElementById('wtxt'),r=wParse(box.value),msg=document.getElementById('wmsg');
   if(!r.list.length){msg.textContent='مفيش شغل مفهوم: اسم العميل في سطر وتحته الأصناف';return}
